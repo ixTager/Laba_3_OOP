@@ -7,9 +7,9 @@ import station.Station;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class DefaultStationMediator implements StationMediator {
-
     private final Station station;
     private final CommandCenter commandCenter;
     private final ModuleFactory moduleFactory;
@@ -19,17 +19,16 @@ public class DefaultStationMediator implements StationMediator {
             CommandCenter commandCenter,
             ModuleFactory moduleFactory
     ) {
-        if (station == null || commandCenter == null || moduleFactory == null) {
-            throw new IllegalArgumentException(
-                    "Mediator dependencies cannot be null"
-            );
-        }
-
-        if (commandCenter.getStation() != station) {
+        if (station == null)
+            throw new IllegalArgumentException("Station cannot be null");
+        if (commandCenter == null)
+            throw new IllegalArgumentException("CommandCenter cannot be null");
+        if (moduleFactory == null)
+            throw new IllegalArgumentException("ModuleFactory cannot be null");
+        if (commandCenter.getStation() != station)
             throw new IllegalArgumentException(
                     "CommandCenter must use the same Station"
             );
-        }
 
         this.station = station;
         this.commandCenter = commandCenter;
@@ -46,74 +45,124 @@ public class DefaultStationMediator implements StationMediator {
         return module;
     }
 
-    private Module requireStationModule(int moduleId) {
-        return findModule(moduleId);
-    }
-
     @Override
     public void activateModule(int moduleId) {
-        Module module = requireStationModule(moduleId);
-        module.activate();
+        findModule(moduleId).activate();
     }
 
     @Override
     public void deactivateModule(int moduleId) {
-        Module module = requireStationModule(moduleId);
-        module.deactivate();
+        findModule(moduleId).deactivate();
+    }
+
+    @Override
+    public void moveModule(int fromIndex, int toIndex) {
+        station.moveModule(fromIndex, toIndex);
     }
 
     @Override
     public boolean repairModule(int moduleId, int amount) {
-        Module module = requireStationModule(moduleId);
+        if (amount <= 0)
+            throw new IllegalArgumentException(
+                    "Repair amount must be positive"
+            );
 
-        return commandCenter.repairModule(module, amount);
+        return commandCenter.repairModule(findModule(moduleId), amount);
     }
 
     @Override
-    public boolean conductResearch(int moduleId, int efficiencyBonus) {
-        Module module = requireStationModule(moduleId);
+    public boolean distributeEnergy(int moduleId, int amount) {
+        if (amount <= 0)
+            throw new IllegalArgumentException(
+                    "Energy amount must be positive"
+            );
 
-        return commandCenter.conductResearch(
-                module,
-                efficiencyBonus
-        );
+        Module target = findModule(moduleId);
+
+        if (station.getEnergyReserve() < amount)
+            return false;
+
+        if (amount > target.getCapacity().getValue()
+                - target.getEnergyReserve())
+            return false;
+
+        station.consumeEnergy(amount);
+
+        try {
+            target.addEnergy(amount);
+            return true;
+        } catch (RuntimeException exception) {
+            station.addEnergy(amount);
+            throw exception;
+        }
     }
 
     @Override
     public void transferEnergy(
-            int sourceId,
-            int targetId,
+            int fromModuleId,
+            int toModuleId,
             int amount
     ) {
-        Module source = requireStationModule(sourceId);
-        Module target = requireStationModule(targetId);
+        if (amount <= 0)
+            throw new IllegalArgumentException(
+                    "Energy amount must be positive"
+            );
+
+        Module source = findModule(fromModuleId);
+        Module target = findModule(toModuleId);
 
         commandCenter.transferEnergy(source, target, amount);
     }
 
     @Override
-    public Module buildModule(String category) {
-        if (category == null || category.isBlank()) {
+    public boolean conductResearch(int moduleId, int efficiencyBonus) {
+        if (efficiencyBonus <= 0)
             throw new IllegalArgumentException(
-                    "Module category cannot be empty"
+                    "Efficiency bonus must be positive"
             );
-        }
+
+        return commandCenter.conductResearch(
+                findModule(moduleId),
+                efficiencyBonus
+        );
+    }
+
+    @Override
+    public Module buildModule(String type, String name) {
+        if (type == null || type.isBlank())
+            throw new IllegalArgumentException(
+                    "Module type cannot be empty"
+            );
+
+        if (name == null || name.isBlank())
+            throw new IllegalArgumentException(
+                    "Module name cannot be empty"
+            );
+
+        String normalizedType = type.trim().toLowerCase(Locale.ROOT);
 
         Module module;
 
-        switch (category.trim().toLowerCase()) {
-            case "residential" ->
-                    module = moduleFactory.createResidentialModule();
+        switch (normalizedType) {
+            case "crew":
+            case "residential":
+                module = moduleFactory.createResidentialModule();
+                break;
 
-            case "energy" ->
-                    module = moduleFactory.createEnergyModule();
+            case "solar":
+            case "energy":
+                module = moduleFactory.createEnergyModule();
+                break;
 
-            case "research" ->
-                    module = moduleFactory.createResearchModule("biologyLab");
+            case "biology":
+            case "research":
+                module = moduleFactory.createResearchModule("biologyLab");
+                break;
 
-            default -> throw new IllegalArgumentException(
-                    "Unknown module category: " + category
-            );
+            default:
+                throw new IllegalArgumentException(
+                        "Unknown module type: " + type
+                );
         }
 
         commandCenter.add(module);
@@ -130,6 +179,29 @@ public class DefaultStationMediator implements StationMediator {
         }
 
         return List.copyOf(result);
+    }
+
+    @Override
+    public String getStatus(Integer moduleId) {
+        if (moduleId != null)
+            return findModule(moduleId).toString();
+
+        StringBuilder result = new StringBuilder();
+
+        result.append("Station status\n");
+        result.append("Modules: ")
+                .append(station.getStationSize())
+                .append("\n");
+
+        result.append("Energy reserve: ")
+                .append(station.getEnergyReserve())
+                .append("\n");
+
+        for (Module module : station) {
+            result.append(module).append("\n");
+        }
+
+        return result.toString();
     }
 
     @Override

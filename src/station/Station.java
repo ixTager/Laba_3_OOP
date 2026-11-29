@@ -57,6 +57,10 @@ public class Station implements Iterable<Module> {
     }
 
     public void addModule(Module module) {
+        if (module == null)
+            throw new IllegalArgumentException("Module cannot be null");
+        if (modules.contains(module))
+            throw new IllegalArgumentException("Module is already in the station");
         if (modules.size() >= maxModules)
             throw new IllegalArgumentException("Maximum number of modules exceeded");
 
@@ -112,6 +116,20 @@ public class Station implements Iterable<Module> {
         modules.addAll(station.modules);
 
         station.modules.clear();
+    }
+
+    public void moveModule(int fromIndex, int toIndex) {
+        if (fromIndex < 0 || fromIndex >= modules.size())
+            throw new IllegalArgumentException("Source index is out of range");
+        if (toIndex < 0 || toIndex >= modules.size())
+            throw new IllegalArgumentException("Destination index is out of range");
+
+        if (fromIndex == toIndex) {
+            return;
+        }
+
+        Module module = modules.remove(fromIndex);
+        modules.add(toIndex, module);
     }
 
     public StationIterator getIterator() {
