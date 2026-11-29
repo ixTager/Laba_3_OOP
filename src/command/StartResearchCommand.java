@@ -8,7 +8,7 @@ public class StartResearchCommand implements Command {
     public StartResearchCommand(CommandReceiver commandReceiver, int moduleId, int efficiencyBonus) {
         if (commandReceiver == null)
             throw new IllegalArgumentException("CommandReceiver cannot be null");
-        if (efficiencyBonus < 0)
+        if (efficiencyBonus <= 0)
             throw new IllegalArgumentException("efficiencyBonus cannot be negative");
 
         this.commandReceiver = commandReceiver;

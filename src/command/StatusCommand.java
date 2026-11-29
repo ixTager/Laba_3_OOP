@@ -14,6 +14,6 @@ public class StatusCommand implements Command {
 
     @Override
     public void execute() {
-        commandReceiver.getStatus(moduleId);
+        System.out.println(commandReceiver.getStatus(moduleId));
     }
 }

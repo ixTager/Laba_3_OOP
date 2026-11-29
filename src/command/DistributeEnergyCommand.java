@@ -8,6 +8,8 @@ public class DistributeEnergyCommand implements Command {
     public DistributeEnergyCommand(CommandReceiver commandReceiver, int moduleId, int amount) {
         if (commandReceiver == null)
             throw new IllegalArgumentException("CommandReceiver cannot be null");
+        if (amount <= 0)
+            throw new IllegalArgumentException("Amount cannot be negative");
 
         this.commandReceiver = commandReceiver;
         this.moduleId = moduleId;

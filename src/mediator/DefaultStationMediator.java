@@ -7,7 +7,6 @@ import station.Station;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 public class DefaultStationMediator implements StationMediator {
     private final Station station;
@@ -63,9 +62,7 @@ public class DefaultStationMediator implements StationMediator {
     @Override
     public boolean repairModule(int moduleId, int amount) {
         if (amount <= 0)
-            throw new IllegalArgumentException(
-                    "Repair amount must be positive"
-            );
+            throw new IllegalArgumentException("Repair amount must be positive");
 
         return commandCenter.repairModule(findModule(moduleId), amount);
     }
@@ -73,40 +70,26 @@ public class DefaultStationMediator implements StationMediator {
     @Override
     public boolean distributeEnergy(int moduleId, int amount) {
         if (amount <= 0)
-            throw new IllegalArgumentException(
-                    "Energy amount must be positive"
-            );
+            throw new IllegalArgumentException("Energy amount must be positive");
 
         Module target = findModule(moduleId);
 
         if (station.getEnergyReserve() < amount)
             return false;
 
-        if (amount > target.getCapacity().getValue()
-                - target.getEnergyReserve())
+        if (amount > target.getCapacity().getValue() - target.getEnergyReserve())
             return false;
 
         station.consumeEnergy(amount);
 
-        try {
-            target.addEnergy(amount);
-            return true;
-        } catch (RuntimeException exception) {
-            station.addEnergy(amount);
-            throw exception;
-        }
+        target.addEnergy(amount);
+        return true;
     }
 
     @Override
-    public void transferEnergy(
-            int fromModuleId,
-            int toModuleId,
-            int amount
-    ) {
+    public void transferEnergy(int fromModuleId, int toModuleId, int amount) {
         if (amount <= 0)
-            throw new IllegalArgumentException(
-                    "Energy amount must be positive"
-            );
+            throw new IllegalArgumentException("Energy amount must be positive");
 
         Module source = findModule(fromModuleId);
         Module target = findModule(toModuleId);
@@ -117,29 +100,20 @@ public class DefaultStationMediator implements StationMediator {
     @Override
     public boolean conductResearch(int moduleId, int efficiencyBonus) {
         if (efficiencyBonus <= 0)
-            throw new IllegalArgumentException(
-                    "Efficiency bonus must be positive"
-            );
+            throw new IllegalArgumentException("Efficiency bonus must be positive");
 
-        return commandCenter.conductResearch(
-                findModule(moduleId),
-                efficiencyBonus
-        );
+        return commandCenter.conductResearch(findModule(moduleId), efficiencyBonus);
     }
 
     @Override
     public Module buildModule(String type, String name) {
         if (type == null || type.isBlank())
-            throw new IllegalArgumentException(
-                    "Module type cannot be empty"
-            );
+            throw new IllegalArgumentException("Module type cannot be empty");
 
         if (name == null || name.isBlank())
-            throw new IllegalArgumentException(
-                    "Module name cannot be empty"
-            );
+            throw new IllegalArgumentException("Module name cannot be empty");
 
-        String normalizedType = type.trim().toLowerCase(Locale.ROOT);
+        String normalizedType = type.trim().toLowerCase();
 
         Module module;
 
@@ -160,9 +134,7 @@ public class DefaultStationMediator implements StationMediator {
                 break;
 
             default:
-                throw new IllegalArgumentException(
-                        "Unknown module type: " + type
-                );
+                throw new IllegalArgumentException("Unknown module type: " + type);
         }
 
         commandCenter.add(module);
@@ -189,13 +161,9 @@ public class DefaultStationMediator implements StationMediator {
         StringBuilder result = new StringBuilder();
 
         result.append("Station status\n");
-        result.append("Modules: ")
-                .append(station.getStationSize())
-                .append("\n");
+        result.append("Modules: ").append(station.getStationSize()).append("\n");
 
-        result.append("Energy reserve: ")
-                .append(station.getEnergyReserve())
-                .append("\n");
+        result.append("Energy reserve: ").append(station.getEnergyReserve()).append("\n");
 
         for (Module module : station) {
             result.append(module).append("\n");
