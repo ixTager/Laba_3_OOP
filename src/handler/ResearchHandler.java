@@ -7,14 +7,12 @@ import command.StartResearchCommand;
 public class ResearchHandler extends Handler {
     private static final int DEFAULT_EFFICIENCY_BONUS = 10;
     private final CommandReceiver commandReceiver;
-    private final int moduleIndex;
 
-    public ResearchHandler(CommandReceiver commandReceiver, int moduleIndex) {
+    public ResearchHandler(CommandReceiver commandReceiver) {
         if (commandReceiver == null)
             throw new IllegalArgumentException("CommandReceiver cannot be null");
 
         this.commandReceiver = commandReceiver;
-        this.moduleIndex = moduleIndex;
     }
 
     @Override
@@ -42,6 +40,6 @@ public class ResearchHandler extends Handler {
         if (moduleId < 0)
             throw new IllegalArgumentException("Module ID cannot be negative");
 
-        return new StartResearchCommand(commandReceiver, moduleIndex, DEFAULT_EFFICIENCY_BONUS);
+        return new StartResearchCommand(commandReceiver, moduleId, DEFAULT_EFFICIENCY_BONUS);
     }
 }

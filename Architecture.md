@@ -245,6 +245,108 @@ ExternalObject <|-- SpaceAnomaly
 
 ExternalObject ..> CommandCenter
 
+interface StationMediator {
+    + findModule(index): Module
+    + activateModule(index): void
+    + deactivateModule(index): void
+    + moveModule(from, to): void
+    + repairModule(index, amount): boolean
+    + distributeEnergy(index, percent): boolean
+    + transferEnergy(from, to, amount): void
+    + conductResearch(index, bonus): boolean
+    + buildModule(type, name): Module
+    + getModules(): List<Module>
+    + getStatus(index): String
+}
+
+class DefaultStationMediator {
+    - station: Station
+    - commandCenter: CommandCenter
+    - moduleFactory: ModuleFactory
+}
+
+StationMediator <|.. DefaultStationMediator
+DefaultStationMediator --> Station
+DefaultStationMediator --> CommandCenter
+DefaultStationMediator --> ModuleFactory
+
+interface Command {
+    + execute(): void
+}
+
+interface CommandReceiver {
+    + activateModule(index): void
+    + deactivateModule(index): void
+    + moveModule(from, to): void
+    + repairModule(index, amount): boolean
+    + distributeEnergy(index, percent): boolean
+    + startResearch(index, bonus): boolean
+    + buildModule(type, name): Module
+    + getStatus(index): String
+}
+
+class StationFacade {
+    - mediator: StationMediator
+}
+
+StationFacade ..|> CommandReceiver
+StationFacade --> StationMediator
+
+class ActivateModuleCommand
+class DeactivateModuleCommand
+class MoveModuleCommand
+class RepairModuleCommand
+class DistributeEnergyCommand
+class StartResearchCommand
+class BuildModuleCommand
+class StatusCommand
+
+Command <|.. ActivateModuleCommand
+Command <|.. DeactivateModuleCommand
+Command <|.. MoveModuleCommand
+Command <|.. RepairModuleCommand
+Command <|.. DistributeEnergyCommand
+Command <|.. StartResearchCommand
+Command <|.. BuildModuleCommand
+Command <|.. StatusCommand
+
+CommandReceiver <.. ActivateModuleCommand
+CommandReceiver <.. DeactivateModuleCommand
+CommandReceiver <.. MoveModuleCommand
+CommandReceiver <.. RepairModuleCommand
+CommandReceiver <.. DistributeEnergyCommand
+CommandReceiver <.. StartResearchCommand
+CommandReceiver <.. BuildModuleCommand
+CommandReceiver <.. StatusCommand
+
+abstract class Handler {
+    # next: Handler
+    + handle(input): Command
+    + setNext(next): Handler
+}
+
+class ActivateHandler
+class DeactivateHandler
+class MoveHandler
+class RepairHandler
+class EnergyHandler
+class ResearchHandler
+class BuildHandler
+class StatusHandler
+class HelpHandler
+
+Handler <|-- ActivateHandler
+Handler <|-- DeactivateHandler
+Handler <|-- MoveHandler
+Handler <|-- RepairHandler
+Handler <|-- EnergyHandler
+Handler <|-- ResearchHandler
+Handler <|-- BuildHandler
+Handler <|-- StatusHandler
+Handler <|-- HelpHandler
+
+Handler --> Handler : next
+
 @enduml
 
 ```
@@ -271,16 +373,38 @@ EnvironmentProxy реализует интерфейс Environment и высту
 
 Паттерн Strategy используется для выбора алгоритма воздействия на разные категории модулей. Интерфейс InteractionStrategy определяет общий метод применения воздействия. Классы ResidentialStrategy, EnergyStrategy и ResearchStrategy реализуют разные варианты поведения. Эти стратегии используются в DeepSpace и SolarStorm, что позволяет изменять алгоритм воздействия в зависимости от типа модуля без изменения общей логики взаимодействия.
 
+### Посредник (Mediator)
+
+Интерфейс StationMediator определяет операции управления станцией. Класс DefaultStationMediator реализует этот интерфейс и координирует взаимодействие объектов Station, CommandCenter и ModuleFactory. Посредник отвечает за поиск модулей по индексу, активацию, деактивацию, перемещение, ремонт, распределение энергии, исследования и строительство модулей.
+
+### Команда (Command)
+
+Интерфейс Command определяет метод execute(). Отдельные классы команд инкапсулируют операции управления станцией: активацию, деактивацию, перемещение, ремонт, распределение энергии, исследование, строительство и получение статуса. Команды обращаются к получателю CommandReceiver, не выполняя операции самостоятельно.
+
+### Фасад (Facade)
+
+Класс StationFacade предоставляет единый интерфейс для взаимодействия с подсистемой станции. Он реализует CommandReceiver и передаёт выполнение операций объекту StationMediator. Благодаря этому обработчикам команд не требуется знать внутреннее устройство станции и командного центра.
+
+### Цепочка обязанностей (Chain of Responsibility)
+
+Абстрактный класс Handler содержит ссылку на следующий обработчик и определяет метод handle(). Конкретные обработчики распознают текстовые команды activate, deactivate, move, repair, energy, research, build, status и help. Если команда не соответствует назначению текущего обработчика, он передаёт её следующему элементу цепочки.
 ## 3. Результаты сценариев
 
 Команда компиляции:
 
-```bash
-javac -d out $(find src -name "*.java")
-java -cp out Test
-```
-`Test` выполняет четыре сценария этапа 5 (EarthOrbit со статистикой; DeepSpace через прокси; SolarStorm; CargoContainer) и проверки с итоговым счётом: стратегии по категориям, однократный учёт Destroyed и отложенное удаление, прокси в разных окружениях, операции центра, воспроизводимость SpaceAnomaly, независимые обходы и копирование. При сбое проверки программа завершается с кодом 1. Последний прогон: 42 проверки пройдены, 0 провалено.
+## 3. Результаты сценариев
 
+Для проверки интеграции компонентов используется класс Test, содержащий пять демонстрационных сценариев.
+
+1. **Строительство и активация модулей.** Проверяется создание солнечной панели и жилого отсека, выполнение команд активации и получение состояния станции.
+2. **Ремонт и распределение энергии.** Проверяются повреждение модуля, восстановление прочности и передача энергии из резерва станции модулю.
+3. **Перемещение и исследование.** Проверяются перемещение биолаборатории на позицию с индексом 0 и увеличение эффективности в результате исследования.
+4. **Взаимодействие через Mediator и Observer.** Проверяются создание реактора и физической лаборатории, передача энергии между ними, получение уведомления о повреждении и вывод статистики командного центра.
+5. **Обработка ошибочных команд.** Проверяется реакция на некорректные аргументы, неизвестные команды и неправильное количество параметров.
+
+Последний запуск программы подтвердил успешное выполнение всех пяти сценариев. Проверены основные операции станции, взаимодействие компонентов и обработка ошибочного пользовательского ввода.
 ## 4. Вывод
 
-В ходе лабораторной работы реализованы и интегрированы паттерны Observer, Proxy и Strategy, добавлены новые окружения и внешние объекты. Проверена совместная работа компонентов станции, обработка событий, управление доступом к операциям и взаимодействие модулей. Поставленные задачи лабораторной работы выполнены.
+В ходе лабораторной работы реализована и интегрирована система управления орбитальной станцией. В проекте применены паттерны Abstract Factory, Iterator, Observer, Proxy, Strategy, Mediator, Command, Facade и Chain of Responsibility.
+
+Реализованы создание и управление модулями, обработка событий, взаимодействие с окружающей средой, координация компонентов станции и обработка пользовательских команд. Проведено тестирование основных сценариев работы системы и обработки некорректного ввода.

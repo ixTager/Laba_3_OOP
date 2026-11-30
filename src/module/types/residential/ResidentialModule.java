@@ -9,7 +9,7 @@ import module.moduleData.EnergyConsumption;
 public class ResidentialModule extends Module {
     public ResidentialModule() {
         super(5, "ResidentialModule",
-                ModuleState.ON, new Durability(10), new EnergyConsumption(3), new Capacity(20));
+                ModuleState.OFF, new Durability(10), new EnergyConsumption(3), new Capacity(20));
     }
 
     public ResidentialModule(Module module) {

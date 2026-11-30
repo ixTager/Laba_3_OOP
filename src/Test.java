@@ -190,7 +190,7 @@ public class Test {
 
     // Сценарий 3. Перемещение модуля и запуск исследования.
     public void secondScript() {
-        System.out.println("\n========== СЦЕНАРИЙ 3: ИССЛЕДОВАНИЕ ==========");
+        System.out.println("\n===== Сценарий 3 =====");
 
         Station station = new Station(STATION_CAPACITY);
         CommandCenter commandCenter = new CommandCenter(station);
@@ -222,27 +222,22 @@ public class Test {
         System.out.println("Эффективность до исследования: " + efficiencyBefore);
         System.out.println("Эффективность после исследования: " + efficiencyAfter);
 
-        if (efficiencyAfter > efficiencyBefore) {
+        if (efficiencyAfter > efficiencyBefore)
             System.out.println("Исследование успешно завершено.");
-        } else {
+        else
             System.out.println("Исследование не изменило эффективность.");
-        }
 
         executeCommand(handler, "status");
     }
 
     // Сценарий 4. Взаимодействие через Mediator.
     public void mediatorTest() {
-        System.out.println("\n========== СЦЕНАРИЙ 4: MEDIATOR ==========");
+        System.out.println("\n===== Сценарий 4 =====");
 
         Station station = new Station(STATION_CAPACITY);
         CommandCenter commandCenter = new CommandCenter(station);
 
-        StationFacade facade = createFacade(
-                station,
-                commandCenter,
-                new AdvancedModuleFactory()
-        );
+        StationFacade facade = createFacade(station, commandCenter, new AdvancedModuleFactory());
 
         Handler handler = createHandlerChain(facade);
 
@@ -254,17 +249,12 @@ public class Test {
 
         int energyToAdd = Math.min(10, reactor.getCapacity().getValue());
 
-        if (energyToAdd > 0) {
+        if (energyToAdd > 0)
             reactor.addEnergy(energyToAdd);
-        }
 
-        int freeCapacity = laboratory.getCapacity().getValue()
-                - laboratory.getEnergyReserve();
+        int freeCapacity = laboratory.getCapacity().getValue() - laboratory.getEnergyReserve();
 
-        int transferAmount = Math.min(
-                5,
-                Math.min(reactor.getEnergyReserve(), freeCapacity)
-        );
+        int transferAmount = Math.min(5, Math.min(reactor.getEnergyReserve(), freeCapacity));
 
         if (transferAmount > 0) {
             int energyBefore = laboratory.getEnergyReserve();
@@ -273,14 +263,14 @@ public class Test {
 
             int energyAfter = laboratory.getEnergyReserve();
 
-            if (energyAfter > energyBefore) {
+            if (energyAfter > energyBefore)
                 System.out.println("Лаборатория получила энергию от реактора.");
-            } else {
+            else
                 System.out.println("Передача энергии не состоялась.");
-            }
-        } else {
-            System.out.println("Недостаточно энергии или свободной вместимости.");
+
         }
+        else
+            System.out.println("Недостаточно энергии или свободной вместимости.");
 
         int damageEventsBefore = commandCenter.getDamageEvents();
 
@@ -288,29 +278,23 @@ public class Test {
 
         int damageEventsAfter = commandCenter.getDamageEvents();
 
-        if (damageEventsAfter > damageEventsBefore) {
+        if (damageEventsAfter > damageEventsBefore)
             System.out.println("Командный центр получил уведомление о повреждении.");
-        } else {
+        else
             System.out.println("Событие повреждения не зарегистрировано.");
-        }
 
         executeCommand(handler, "status");
-
         commandCenter.printStats();
     }
 
     // Сценарий 5. Проверка обработки ошибочных команд.
     public void handlerErrorTest() {
-        System.out.println("\n========== СЦЕНАРИЙ 5: ПРОВЕРКА ОШИБОК ==========");
+        System.out.println("\n===== Сценарий 5 =====");
 
         Station station = new Station(STATION_CAPACITY);
         CommandCenter commandCenter = new CommandCenter(station);
 
-        StationFacade facade = createFacade(
-                station,
-                commandCenter,
-                new StandardModuleFactory()
-        );
+        StationFacade facade = createFacade(station, commandCenter, new StandardModuleFactory());
 
         Handler handler = createHandlerChain(facade);
 

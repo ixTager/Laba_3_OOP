@@ -34,6 +34,19 @@ public class DefaultStationMediator implements StationMediator {
         this.moduleFactory = moduleFactory;
     }
 
+    private String formatModule(Module module, int index) {
+        return
+                "Index: " + index
+                + ", ID: " + module.getId()
+                + ", Type: " + module.getType()
+                + ", Name: " + module.getName()
+                + ", State: " + module.getState()
+                + ", Efficiency: " + module.getEfficiency()
+                + ", Durability: " + module.getDurability().getValue()
+                + ", Energy: " + module.getEnergyReserve()
+                + "/" + module.getCapacity().getValue();
+    }
+
     @Override
     public Module findModule(int moduleIndex) {
         List<Module> modules = getModules();
@@ -163,16 +176,23 @@ public class DefaultStationMediator implements StationMediator {
 
     @Override
     public String getStatus(Integer moduleIndex) {
-        if (moduleIndex != null)
-            return findModule(moduleIndex).toString();
+        if (moduleIndex != null) {
+            return formatModule(findModule(moduleIndex), moduleIndex);
+        }
 
         StringBuilder result = new StringBuilder();
 
         result.append("Station status\n");
         result.append("Modules: ").append(station.getStationSize()).append("\n");
+
         result.append("Energy reserve: ").append(station.getEnergyReserve()).append("\n");
 
-        for (Module module : station) result.append(module).append("\n");
+        int index = 0;
+
+        for (Module module : station) {
+            result.append(formatModule(module, index)).append("\n");
+            index++;
+        }
 
         return result.toString();
     }

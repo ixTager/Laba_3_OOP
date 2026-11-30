@@ -6,14 +6,12 @@ import command.DistributeEnergyCommand;
 
 public class EnergyHandler extends Handler {
     private final CommandReceiver commandReceiver;
-    private final int moduleIndex;
 
-    public EnergyHandler(CommandReceiver commandReceiver, int moduleIndex) {
+    public EnergyHandler(CommandReceiver commandReceiver) {
         if (commandReceiver == null)
             throw new IllegalArgumentException("CommandReceiver cannot be null");
 
         this.commandReceiver = commandReceiver;
-        this.moduleIndex = moduleIndex;
     }
 
     @Override
@@ -46,6 +44,6 @@ public class EnergyHandler extends Handler {
         if (percent <= 0 || percent > 100)
             throw new IllegalArgumentException("Percent must be between 1 and 100");
 
-        return new DistributeEnergyCommand(commandReceiver, moduleIndex, percent);
+        return new DistributeEnergyCommand(commandReceiver, moduleId, percent);
     }
 }
