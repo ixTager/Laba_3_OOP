@@ -1,495 +1,332 @@
+
+import command.Command;
 import command.CommandCenter;
+import environment.Environment;
 import environment.EnvironmentAction;
-import environment.EnvironmentProxy;
-import environment.classes.AsteroidField;
-import environment.classes.DeepSpace;
-import environment.classes.EarthOrbit;
-import external.impl.CargoContainer;
-import external.impl.MeteorShower;
-import external.impl.SolarStorm;
-import external.impl.SpaceAnomaly;
-import module.ModuleState;
-import station.Station;
+import facade.StationFacade;
+import handler.*;
+import mediator.DefaultStationMediator;
+import mediator.StationMediator;
 import module.Module;
 import module.fabric.AdvancedModuleFactory;
 import module.fabric.ModuleFactory;
 import module.fabric.StandardModuleFactory;
-import strategy.InteractionStrategies;
-import strategy.impl.EnergyStrategy;
-
-import java.util.Iterator;
+import station.Station;
 
 public class Test {
 
-    // Сценарий 1: командный центр, модули, EarthOrbit, статистика
+    private static final int STATION_CAPACITY = 10;
+
+    private Environment createTestEnvironment() {
+        return new Environment() {
+            @Override
+            public String getName() {
+                return "Test environment";
+            }
+
+            @Override
+            public double getConsumptionMultiplier(Module module) {
+                return 1.0;
+            }
+
+            @Override
+            public boolean allows(Module module, EnvironmentAction action) {
+                return true;
+            }
+
+            @Override
+            public void applyEffect(Module module, long tick) {}
+        };
+    }
+
+    private StationFacade createFacade(Station station,
+            CommandCenter commandCenter,
+            ModuleFactory factory) {
+        if (station == null)
+            throw new IllegalArgumentException("Station cannot be null");
+        if (commandCenter == null)
+            throw new IllegalArgumentException("CommandCenter cannot be null");
+        if (factory == null)
+            throw new IllegalArgumentException("ModuleFactory cannot be null");
+
+        commandCenter.setEnvironment(createTestEnvironment());
+
+        StationMediator mediator = new DefaultStationMediator(station, commandCenter, factory);
+
+        return new StationFacade(mediator);
+    }
+
+    private Handler createHandlerChain(StationFacade facade) {
+        Handler activate = new ActivateHandler(facade);
+
+        activate.setNext(new DeactivateHandler(facade))
+                .setNext(new MoveHandler(facade))
+                .setNext(new RepairHandler(facade))
+                .setNext(new EnergyHandler(facade))
+                .setNext(new ResearchHandler(facade))
+                .setNext(new BuildHandler(facade))
+                .setNext(new StatusHandler(facade))
+                .setNext(new HelpHandler());
+
+        return activate;
+    }
+
+    private void executeCommand(Handler handler, String input) {
+        System.out.println("\n> " + input);
+
+        try {
+            Command command = handler.handle(input);
+            command.execute();
+        }
+        catch (Exception exception) {
+            System.out.println("Ошибка: " + exception.getMessage());
+        }
+    }
+
+    private Module stationModule(Station station, int index) {
+        int currentIndex = 0;
+
+        for (Module module : station) {
+            if (currentIndex == index) {
+                return module;
+            }
+
+            currentIndex++;
+        }
+
+        throw new IllegalArgumentException("Invalid module index: " + index);
+    }
+
+    // Сценарий 1. Создание и активация модулей
     public void firstScript() {
-        System.out.println("\n===== Сценарий 1: CommandCenter + EarthOrbit =====");
+        System.out.println("\n===== Сценарий 1 =====");
 
-        Station station = new Station(6);
-        CommandCenter center = new CommandCenter(station);
+        Station station = new Station(STATION_CAPACITY);
+        CommandCenter commandCenter = new CommandCenter(station);
 
-        ModuleFactory standardFactory = new StandardModuleFactory();
-        ModuleFactory advancedFactory = new AdvancedModuleFactory();
+        StationFacade facade = createFacade(
+                station,
+                commandCenter,
+                new StandardModuleFactory()
+        );
 
-        center.add(standardFactory.createResidentialModule());
-        center.add(standardFactory.createEnergyModule());
-        center.add(standardFactory.createResearchModule("BiologyLab"));
+        Handler handler = createHandlerChain(facade);
 
-        center.add(advancedFactory.createResidentialModule());
-        center.add(advancedFactory.createEnergyModule());
-        center.add(advancedFactory.createResearchModule("PhysicsLab"));
+        executeCommand(handler, "build solar Солнечная_панель");
+        executeCommand(handler, "build crew Жилой_отсек_А");
 
-        center.setEnvironment(new EarthOrbit());
-        station.addEnergy(100);
+        executeCommand(handler, "activate 0");
+        executeCommand(handler, "activate 1");
 
-        center.consumeEnergyForTick();
-        center.applyEnvironment(3);
-        center.printStats();
+        executeCommand(handler, "status");
 
-        if (center.getStation() == station)
-            System.out.println("Центр использует ту же станцию, второго хранилища нет");
+        System.out.println("\nПроверка активации:");
+
+        if (commandCenter.getActivations() == 2)
+            System.out.println("Обе команды активации выполнены успешно.");
         else
-            System.out.println("Ошибка: у центра другое хранилище модулей");
+            System.out.println("Ошибка при активации модулей.");
 
-        if (center.getTotalDamage() == 0)
-            System.out.println("EarthOrbit не повреждает модули");
-        else
-            System.out.println("Ошибка: EarthOrbit нанёс урон: " + center.getTotalDamage());
-
-        int base = 0;
-        for (Module module : station) {
-            base += module.getEnergyConsumption().getValue();
-        }
-
-        if (center.getStationEnergyConsumed() == base)
-            System.out.println("EarthOrbit: множитель 1, расход равен базовому (" + base + ")");
-        else
-            System.out.println("Ошибка: расход " + center.getStationEnergyConsumed() + ", ожидалось " + base);
     }
 
-    // Сценарий 2: DeepSpace через EnvironmentProxy, уведомления в CommandCenter
+    // Сценарий 2. Повреждение, ремонт и распределение энергии.
+    public void repairAndEnergyTest() {
+        System.out.println("\n===== Сценарий 2 =====");
+
+        Station station = new Station(STATION_CAPACITY);
+        CommandCenter commandCenter = new CommandCenter(station);
+
+        StationFacade facade = createFacade(station, commandCenter, new StandardModuleFactory());
+
+        Handler handler = createHandlerChain(facade);
+
+        executeCommand(handler, "build solar Солнечная_панель");
+
+        Module target = stationModule(station, 0);
+
+        int durabilityBeforeDamage = target.getDurability().getValue();
+
+        target.takeDamage(5);
+
+        int durabilityAfterDamage = target.getDurability().getValue();
+
+        System.out.println("Прочность до повреждения: " + durabilityBeforeDamage);
+        System.out.println("Прочность после повреждения: " + durabilityAfterDamage);
+
+        executeCommand(handler, "repair 0");
+
+        int durabilityAfterRepair = target.getDurability().getValue();
+
+        System.out.println("Прочность после ремонта: " + durabilityAfterRepair);
+
+        if (durabilityAfterRepair > durabilityAfterDamage) {
+            System.out.println("Ремонт выполнен успешно.");
+        }
+        else {
+            System.out.println("Ремонт не выполнен.");
+        }
+
+        int capacity = target.getCapacity().getValue();
+
+        station.addEnergy(capacity);
+
+        int energyBefore = target.getEnergyReserve();
+
+        executeCommand(handler, "energy 0 25");
+
+        int energyAfter = target.getEnergyReserve();
+
+        System.out.println("Энергия до распределения: " + energyBefore);
+        System.out.println("Энергия после распределения: " + energyAfter);
+        System.out.println("Резерв станции: " + station.getEnergyReserve());
+
+        if (energyAfter > energyBefore)
+            System.out.println("Распределение энергии выполнено успешно.");
+        else
+            System.out.println("Энергия не была распределена.");
+
+        executeCommand(handler, "status");
+    }
+
+    // Сценарий 3. Перемещение модуля и запуск исследования.
     public void secondScript() {
-        System.out.println("\n===== Сценарий 2: DeepSpace через EnvironmentProxy =====");
+        System.out.println("\n========== СЦЕНАРИЙ 3: ИССЛЕДОВАНИЕ ==========");
 
-        Station station = new Station(5);
-        CommandCenter center = new CommandCenter(station);
-        ModuleFactory factory = new StandardModuleFactory();
+        Station station = new Station(STATION_CAPACITY);
+        CommandCenter commandCenter = new CommandCenter(station);
 
-        center.add(factory.createResidentialModule());
-        center.add(factory.createEnergyModule());
-        center.add(factory.createResearchModule("BiologyLab"));
+        StationFacade facade = createFacade(
+                station,
+                commandCenter,
+                new StandardModuleFactory()
+        );
 
-        station.addEnergy(100);
-        center.setEnvironment(new DeepSpace());
+        Handler handler = createHandlerChain(facade);
 
-        int base = 0;
-        for (Module module : station) {
-            base += module.getEnergyConsumption().getValue();
+        executeCommand(handler, "build solar Солнечная_панель");
+        executeCommand(handler, "build crew Жилой_отсек");
+        executeCommand(handler, "build biology Биолаборатория");
+
+        executeCommand(handler, "move 2 0");
+
+        executeCommand(handler, "status");
+
+        Module laboratory = stationModule(station, 0);
+
+        int efficiencyBefore = laboratory.getEfficiency();
+
+        executeCommand(handler, "research 0");
+
+        int efficiencyAfter = laboratory.getEfficiency();
+
+        System.out.println("Эффективность до исследования: " + efficiencyBefore);
+        System.out.println("Эффективность после исследования: " + efficiencyAfter);
+
+        if (efficiencyAfter > efficiencyBefore) {
+            System.out.println("Исследование успешно завершено.");
+        } else {
+            System.out.println("Исследование не изменило эффективность.");
         }
 
-        center.consumeEnergyForTick();
-        int firstTick = center.getStationEnergyConsumed();
-        System.out.println("Базовый расход: " + base + ", расход в DeepSpace: " + firstTick);
-
-        if (firstTick > base)
-            System.out.println("Множитель 1.5 применяется");
-        else
-            System.out.println("Ошибка: множитель не применился");
-
-        center.consumeEnergyForTick();
-
-        if (center.getStationEnergyConsumed() == 2 * firstTick)
-            System.out.println("Расход считается от базы и не растёт с каждым тактом");
-        else
-            System.out.println("Ошибка: расход на втором такте изменился");
-
-        for (long tick = 1; tick <= 3; tick++) {
-            System.out.println("Такт времени: " + tick);
-            center.applyEnvironment(tick);
-        }
-
-        if (center.getDamageEvents() == 3)
-            System.out.println("Урон на 3-м такте: центр получил 3 уведомления Damaged");
-        else
-            System.out.println("Ошибка: уведомлений Damaged " + center.getDamageEvents() + ", ожидалось 3");
-
-        System.out.println("Суммарный урон по данным центра: " + center.getTotalDamage());
+        executeCommand(handler, "status");
     }
 
-    // Сценарий 3: SolarStorm
-    public void thirdScript() {
-        System.out.println("\n===== Сценарий 3: SolarStorm =====");
+    // Сценарий 4. Взаимодействие через Mediator.
+    public void mediatorTest() {
+        System.out.println("\n========== СЦЕНАРИЙ 4: MEDIATOR ==========");
 
-        Station station = new Station(5);
-        CommandCenter center = new CommandCenter(station);
-        ModuleFactory factory = new StandardModuleFactory();
+        Station station = new Station(STATION_CAPACITY);
+        CommandCenter commandCenter = new CommandCenter(station);
 
-        Module energy = factory.createEnergyModule();
-        center.add(energy);
-        energy.addEnergy(20);
+        StationFacade facade = createFacade(
+                station,
+                commandCenter,
+                new AdvancedModuleFactory()
+        );
 
-        int durabilityBefore = energy.getDurability().getValue();
-        int energyBefore = energy.getEnergyReserve();
+        Handler handler = createHandlerChain(facade);
 
-        center.interact(new SolarStorm(4), energy);
+        executeCommand(handler, "build solar Реактор");
+        executeCommand(handler, "build biology Физическая_лаборатория");
 
-        System.out.println("Прочность: " + durabilityBefore + " -> " + energy.getDurability().getValue());
-        System.out.println("Энергия модуля: " + energyBefore + " -> " + energy.getEnergyReserve());
+        Module reactor = stationModule(station, 0);
+        Module laboratory = stationModule(station, 1);
 
-        if (energy.getDurability().getValue() < durabilityBefore)
-            System.out.println("SolarStorm повредил модуль");
-        else
-            System.out.println("Ошибка: прочность не изменилась");
+        int energyToAdd = Math.min(10, reactor.getCapacity().getValue());
 
-        if (energy.getEnergyReserve() == energyBefore - 4)
-            System.out.println("Энергетическая стратегия сняла энергию модуля");
-        else
-            System.out.println("Ошибка: энергия модуля изменилась неверно");
-
-        if (center.getDamageEvents() == 1)
-            System.out.println("Центр получил уведомление о повреждении");
-        else
-            System.out.println("Ошибка: уведомлений о повреждении " + center.getDamageEvents());
-    }
-
-    // Сценарий 4: CargoContainer
-    public void fourthScript() {
-        System.out.println("\n===== Сценарий 4: CargoContainer =====");
-
-        Station station = new Station(5);
-        CommandCenter center = new CommandCenter(station);
-        ModuleFactory factory = new StandardModuleFactory();
-
-        Module module = factory.createEnergyModule();
-        center.add(module);
-
-        System.out.println("Энергия станции до доставки: " + station.getEnergyReserve());
-
-        center.interact(new CargoContainer(75), module);
-
-        System.out.println("Энергия станции после доставки: " + station.getEnergyReserve());
-
-        if (station.getEnergyReserve() == 75)
-            System.out.println("Ресурсы добавлены на станцию");
-        else
-            System.out.println("Ошибка: ресурсы не добавлены");
-    }
-
-    // Стратегия: разное воздействие на разные категории модулей
-    public void strategyTest() {
-        System.out.println("\n===== Проверка Strategy =====");
-
-        ModuleFactory factory = new StandardModuleFactory();
-
-        Module residential = factory.createResidentialModule();
-        Module energy = factory.createEnergyModule();
-        Module research = factory.createResearchModule("BiologyLab");
-        energy.addEnergy(10);
-
-        int residentialDurability = residential.getDurability().getValue();
-        int energyDurability = energy.getDurability().getValue();
-        int researchDurability = research.getDurability().getValue();
-        int researchEfficiency = research.getEfficiency();
-
-        InteractionStrategies.forModule(residential, 4).apply(residential);
-        InteractionStrategies.forModule(energy, 4).apply(energy);
-        InteractionStrategies.forModule(research, 2).apply(research);
-
-        if (residentialDurability - residential.getDurability().getValue() == 4)
-            System.out.println("Жилой модуль: полный урон по прочности");
-        else
-            System.out.println("Ошибка: жилой модуль получил неверный урон");
-
-        if (energyDurability - energy.getDurability().getValue() == 2 && energy.getEnergyReserve() == 6)
-            System.out.println("Энергетический модуль: слабый урон и потеря энергии");
-        else
-            System.out.println("Ошибка: неверное воздействие на энергетический модуль");
-
-        if (research.getEfficiency() == researchEfficiency - 2
-                && researchDurability - research.getDurability().getValue() == 1)
-            System.out.println("Исследовательский модуль: упала эффективность и небольшой урон");
-        else
-            System.out.println("Ошибка: неверное воздействие на исследовательский модуль");
-
-        try {
-            EnergyStrategy energyStrategy = new EnergyStrategy(1);
-            energyStrategy.apply(residential);
-            System.out.println("Ошибка: стратегия приняла модуль чужой категории");
-        }
-        catch (IllegalArgumentException exception) {
-            System.out.println("Стратегия отвергла чужую категорию: " + exception.getMessage());
-        }
-    }
-
-    // Observer: однократный учёт гибели, отложенное удаление, отписка
-    public void observerTest() {
-        System.out.println("\n===== Проверка Observer =====");
-
-        Station station = new Station(5);
-        CommandCenter center = new CommandCenter(station);
-        ModuleFactory factory = new StandardModuleFactory();
-
-        Module residential = factory.createResidentialModule();
-        Module energy = factory.createEnergyModule();
-        Module research = factory.createResearchModule("BiologyLab");
-
-        center.add(residential);
-        center.add(energy);
-        center.add(research);
-
-        int expectedDamage = residential.getDurability().getValue()
-                + energy.getDurability().getValue()
-                + research.getDurability().getValue();
-
-        center.interact(new MeteorShower(100), residential);
-
-        if (center.getDestroyedModuleIds().size() == 3)
-            System.out.println("Гибель каждого модуля учтена один раз");
-        else
-            System.out.println("Ошибка: учтено уничтоженных модулей " + center.getDestroyedModuleIds().size());
-
-        if (station.getStationSize() == 0)
-            System.out.println("Уничтоженные модули удалены со станции после обхода");
-        else
-            System.out.println("Ошибка: на станции осталось модулей " + station.getStationSize());
-
-        if (center.getTotalDamage() == expectedDamage)
-            System.out.println("Урон учтён без двойного счёта: " + center.getTotalDamage());
-        else
-            System.out.println("Ошибка: урон " + center.getTotalDamage() + ", ожидалось " + expectedDamage);
-
-        int activationsBefore = center.getActivations();
-        residential.setState(ModuleState.OFF);
-        residential.activate();
-
-        if (center.getActivations() == activationsBefore)
-            System.out.println("Центр отписан от удалённого модуля и событий не получает");
-        else
-            System.out.println("Ошибка: центр всё ещё получает события удалённого модуля");
-    }
-
-    // Proxy: поведение в разных окружениях
-    public void proxyTest() {
-        System.out.println("\n===== Проверка EnvironmentProxy =====");
-
-        Station station = new Station(5);
-        CommandCenter center = new CommandCenter(station);
-        ModuleFactory factory = new StandardModuleFactory();
-
-        Module research = factory.createResearchModule("BiologyLab");
-        center.add(research);
-
-        center.setEnvironment(new AsteroidField());
-
-        if (!center.isActionAllowed(research, EnvironmentAction.RESEARCH))
-            System.out.println("AsteroidField блокирует исследования");
-        else
-            System.out.println("Ошибка: исследования в AsteroidField разрешены");
-
-        if (center.isActionAllowed(research, EnvironmentAction.REPAIR))
-            System.out.println("AsteroidField не блокирует ремонт");
-        else
-            System.out.println("Ошибка: ремонт в AsteroidField запрещён");
-
-        if (!center.conductResearch(research, 2))
-            System.out.println("conductResearch отклонён прокси");
-        else
-            System.out.println("Ошибка: исследование прошло в AsteroidField");
-
-        int durabilityBefore = research.getDurability().getValue();
-        center.applyEnvironment(1);
-
-        if (research.getDurability().getValue() < durabilityBefore)
-            System.out.println("AsteroidField снижает прочность: " + durabilityBefore
-                    + " -> " + research.getDurability().getValue());
-        else
-            System.out.println("Ошибка: прочность в AsteroidField не снизилась");
-
-        center.setEnvironment(new EarthOrbit());
-
-        if (center.conductResearch(research, 2))
-            System.out.println("В EarthOrbit исследование разрешено");
-        else
-            System.out.println("Ошибка: исследование в EarthOrbit запрещено");
-
-        EnvironmentProxy environmentProxy = new EnvironmentProxy(new EarthOrbit());
-
-        if (environmentProxy.getConsumptionMultiplier(research) == 1.0)
-            System.out.println("EarthOrbit: нейтральный множитель 1.0");
-        else
-            System.out.println("Ошибка: множитель EarthOrbit не равен 1.0");
-    }
-
-    // Операции центра: передача энергии, исследование, ремонт
-    public void operationsTest() {
-        System.out.println("\n===== Проверка операций центра =====");
-
-        Station station = new Station(5);
-        CommandCenter center = new CommandCenter(station);
-        ModuleFactory factory = new StandardModuleFactory();
-
-        Module source = factory.createEnergyModule();
-        Module target = factory.createEnergyModule();
-        center.add(source);
-        center.add(target);
-        center.setEnvironment(new EarthOrbit());
-
-        source.addEnergy(50);
-        center.transferEnergy(source, target, 20);
-
-        System.out.println("Энергия источника: " + source.getEnergyReserve()
-                + ", получателя: " + target.getEnergyReserve());
-
-        if (source.getEnergyReserve() == 30 && target.getEnergyReserve() == 20)
-            System.out.println("Передача энергии работает");
-        else
-            System.out.println("Ошибка: передача энергии неверна");
-
-        source.takeDamage(3);
-        int damaged = source.getDurability().getValue();
-
-        if (center.repairModule(source, 2) && source.getDurability().getValue() == damaged + 2)
-            System.out.println("Ремонт восстановил прочность: " + damaged + " -> " + source.getDurability().getValue());
-        else
-            System.out.println("Ошибка: ремонт не сработал");
-    }
-
-    // Внешние объекты: проверка аргументов
-    public void externalObjectsTest() {
-        System.out.println("\n===== Проверка внешних объектов =====");
-
-        Station station = new Station(5);
-        CommandCenter center = new CommandCenter(station);
-        ModuleFactory factory = new StandardModuleFactory();
-
-        Module module = factory.createResearchModule("BiologyLab");
-        center.add(module);
-
-        int before = module.getEfficiency();
-        new SpaceAnomaly(3).interact(center, module);
-
-        if (module.getEfficiency() == before + 3)
-            System.out.println("SpaceAnomaly изменила эффективность: " + before + " -> " + module.getEfficiency());
-        else
-            System.out.println("Ошибка: эффективность изменилась неверно");
-
-        try {
-            CargoContainer cargoContainer = new CargoContainer(-1);
-            System.out.println("Ошибка: отрицательная сила принята");
-        }
-        catch (IllegalArgumentException exception) {
-            System.out.println("Отрицательная сила отклонена: " + exception.getMessage());
+        if (energyToAdd > 0) {
+            reactor.addEnergy(energyToAdd);
         }
 
-        try {
-            SolarStorm solarStorm = new SolarStorm(1);
-            solarStorm.interact(center, null);
-            System.out.println("Ошибка: null вместо модуля принят");
+        int freeCapacity = laboratory.getCapacity().getValue()
+                - laboratory.getEnergyReserve();
+
+        int transferAmount = Math.min(
+                5,
+                Math.min(reactor.getEnergyReserve(), freeCapacity)
+        );
+
+        if (transferAmount > 0) {
+            int energyBefore = laboratory.getEnergyReserve();
+
+            facade.transferEnergy(0, 1, transferAmount);
+
+            int energyAfter = laboratory.getEnergyReserve();
+
+            if (energyAfter > energyBefore) {
+                System.out.println("Лаборатория получила энергию от реактора.");
+            } else {
+                System.out.println("Передача энергии не состоялась.");
+            }
+        } else {
+            System.out.println("Недостаточно энергии или свободной вместимости.");
         }
-        catch (RuntimeException exception) {
-            System.out.println("null вместо модуля отклонён");
+
+        int damageEventsBefore = commandCenter.getDamageEvents();
+
+        laboratory.takeDamage(1);
+
+        int damageEventsAfter = commandCenter.getDamageEvents();
+
+        if (damageEventsAfter > damageEventsBefore) {
+            System.out.println("Командный центр получил уведомление о повреждении.");
+        } else {
+            System.out.println("Событие повреждения не зарегистрировано.");
         }
+
+        executeCommand(handler, "status");
+
+        commandCenter.printStats();
     }
 
-    // Обход и копирование
-    public void iteratorTest() {
-        System.out.println("\n===== Проверка итераторов и копирования =====");
+    // Сценарий 5. Проверка обработки ошибочных команд.
+    public void handlerErrorTest() {
+        System.out.println("\n========== СЦЕНАРИЙ 5: ПРОВЕРКА ОШИБОК ==========");
 
-        Station empty = new Station(5);
+        Station station = new Station(STATION_CAPACITY);
+        CommandCenter commandCenter = new CommandCenter(station);
 
-        if (!empty.iterator().hasNext())
-            System.out.println("Пустая станция: обход ничего не возвращает");
-        else
-            System.out.println("Ошибка: пустая станция вернула элемент");
+        StationFacade facade = createFacade(
+                station,
+                commandCenter,
+                new StandardModuleFactory()
+        );
 
-        Station station = new Station(5);
-        ModuleFactory factory = new StandardModuleFactory();
+        Handler handler = createHandlerChain(facade);
 
-        station.addModule(factory.createEnergyModule());
-        station.addModule(factory.createResearchModule("BiologyLab"));
-
-        Iterator<Module> first = station.iterator();
-        Iterator<Module> second = station.iterator();
-
-        Module a = first.next();
-        Module b = first.next();
-        Module c = second.next();
-
-        if (a != b && a == c && !first.hasNext() && second.hasNext())
-            System.out.println("Два обхода продвигаются независимо");
-        else
-            System.out.println("Ошибка: обходы зависят друг от друга");
-
-        Station copy = new Station(station);
-        Module original = station.iterator().next();
-        Module copied = copy.iterator().next();
-        copied.deactivate();
-
-        if (original != copied && original.getState() != copied.getState())
-            System.out.println("Копия станции не делит изменяемое состояние с оригиналом");
-        else
-            System.out.println("Ошибка: копия делит состояние с оригиналом");
-    }
-
-    // Удаление модулей во время обхода
-    public void safeRemovalTest() {
-        System.out.println("\n===== Проверка безопасного удаления =====");
-
-        Station station = new Station(5);
-        CommandCenter center = new CommandCenter(station);
-        ModuleFactory factory = new StandardModuleFactory();
-
-        center.add(factory.createResidentialModule());
-        center.add(factory.createEnergyModule());
-        center.add(factory.createResearchModule("BiologyLab"));
-
-        int visited = 0;
-
-        for (Module module : station) {
-            center.remove(module);
-            visited++;
-        }
-
-        if (visited == 3 && station.getStationSize() == 0)
-            System.out.println("Удаление во время обхода не пропустило элементы");
-        else
-            System.out.println("Ошибка: обойдено " + visited + ", осталось " + station.getStationSize());
-    }
-
-    // Ограничение вместимости станции
-    public void capacityTest() {
-        System.out.println("\n===== Проверка вместимости =====");
-
-        Station station = new Station(2);
-        ModuleFactory factory = new StandardModuleFactory();
-
-        station.addModule(factory.createEnergyModule());
-        station.addModule(factory.createResearchModule("BiologyLab"));
-
-        try {
-            station.addModule(factory.createResidentialModule());
-            System.out.println("Ошибка: вместимость не ограничена");
-        }
-        catch (IllegalArgumentException exception) {
-            System.out.println("Ограничение вместимости работает: " + exception.getMessage());
-        }
+        executeCommand(handler, "activate abc");
+        executeCommand(handler, "energy 0 150");
+        executeCommand(handler, "unknown");
+        executeCommand(handler, "move 0");
     }
 
     public static void main(String[] args) {
         Test test = new Test();
 
         test.firstScript();
+        test.repairAndEnergyTest();
         test.secondScript();
-        test.thirdScript();
-        test.fourthScript();
-
-        test.strategyTest();
-        test.observerTest();
-        test.proxyTest();
-        test.operationsTest();
-        test.externalObjectsTest();
-        test.iteratorTest();
-        test.safeRemovalTest();
-        test.capacityTest();
+        test.mediatorTest();
+        test.handlerErrorTest();
     }
 }

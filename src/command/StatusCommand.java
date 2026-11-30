@@ -2,9 +2,9 @@ package command;
 
 public class StatusCommand implements Command {
     private final CommandReceiver commandReceiver;
-    private final int moduleId;
+    private final Integer moduleId;
 
-    public StatusCommand(CommandReceiver commandReceiver, int moduleId) {
+    public StatusCommand(CommandReceiver commandReceiver, Integer moduleId) {
         if (commandReceiver == null)
             throw new IllegalArgumentException("CommandReceiver cannot be null");
 

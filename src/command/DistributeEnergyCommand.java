@@ -2,22 +2,24 @@ package command;
 
 public class DistributeEnergyCommand implements Command {
     private final CommandReceiver commandReceiver;
-    private final int moduleId;
-    private final int amount;
+    private final int moduleIndex;
+    private final int percent;
 
-    public DistributeEnergyCommand(CommandReceiver commandReceiver, int moduleId, int amount) {
+    public DistributeEnergyCommand(CommandReceiver commandReceiver, int moduleIndex, int percent) {
         if (commandReceiver == null)
             throw new IllegalArgumentException("CommandReceiver cannot be null");
-        if (amount <= 0)
-            throw new IllegalArgumentException("Amount cannot be negative");
+        if (moduleIndex < 0)
+            throw new IllegalArgumentException("Module index cannot be negative");
+        if (percent < 1 || percent > 100)
+            throw new IllegalArgumentException("Percent must be between 1 and 100");
 
         this.commandReceiver = commandReceiver;
-        this.moduleId = moduleId;
-        this.amount = amount;
+        this.moduleIndex = moduleIndex;
+        this.percent = percent;
     }
 
     @Override
     public void execute() {
-        commandReceiver.distributeEnergy(moduleId, amount);
+        commandReceiver.distributeEnergy(moduleIndex, percent);
     }
 }

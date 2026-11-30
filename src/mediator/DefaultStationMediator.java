@@ -1,3 +1,4 @@
+
 package mediator;
 
 import command.CommandCenter;
@@ -7,6 +8,7 @@ import station.Station;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class DefaultStationMediator implements StationMediator {
     private final Station station;
@@ -25,9 +27,7 @@ public class DefaultStationMediator implements StationMediator {
         if (moduleFactory == null)
             throw new IllegalArgumentException("ModuleFactory cannot be null");
         if (commandCenter.getStation() != station)
-            throw new IllegalArgumentException(
-                    "CommandCenter must use the same Station"
-            );
+            throw new IllegalArgumentException("CommandCenter must use the same Station");
 
         this.station = station;
         this.commandCenter = commandCenter;
@@ -35,23 +35,23 @@ public class DefaultStationMediator implements StationMediator {
     }
 
     @Override
-    public Module findModule(int moduleId) {
-        Module module = station.findById(moduleId);
+    public Module findModule(int moduleIndex) {
+        List<Module> modules = getModules();
 
-        if (module == null)
-            throw new IllegalArgumentException("Module not found: " + moduleId);
+        if (moduleIndex < 0 || moduleIndex >= modules.size())
+            throw new IllegalArgumentException("Invalid module index: " + moduleIndex);
 
-        return module;
+        return modules.get(moduleIndex);
     }
 
     @Override
-    public void activateModule(int moduleId) {
-        findModule(moduleId).activate();
+    public void activateModule(int moduleIndex) {
+        findModule(moduleIndex).activate();
     }
 
     @Override
-    public void deactivateModule(int moduleId) {
-        findModule(moduleId).deactivate();
+    public void deactivateModule(int moduleIndex) {
+        findModule(moduleIndex).deactivate();
     }
 
     @Override
@@ -60,24 +60,33 @@ public class DefaultStationMediator implements StationMediator {
     }
 
     @Override
-    public boolean repairModule(int moduleId, int amount) {
+    public boolean repairModule(int moduleIndex, int amount) {
         if (amount <= 0)
             throw new IllegalArgumentException("Repair amount must be positive");
 
-        return commandCenter.repairModule(findModule(moduleId), amount);
+        return commandCenter.repairModule(findModule(moduleIndex), amount);
     }
 
     @Override
-    public boolean distributeEnergy(int moduleId, int amount) {
-        if (amount <= 0)
-            throw new IllegalArgumentException("Energy amount must be positive");
+    public boolean distributeEnergy(int moduleIndex, int percent) {
+        if (percent < 1 || percent > 100)
+            throw new IllegalArgumentException("Percent must be between 1 and 100");
 
-        Module target = findModule(moduleId);
+        Module target = findModule(moduleIndex);
+
+        int capacity = target.getCapacity().getValue();
+
+        int amount = (int) ((long) capacity * percent / 100);
+
+        if (amount <= 0)
+            return false;
 
         if (station.getEnergyReserve() < amount)
             return false;
 
-        if (amount > target.getCapacity().getValue() - target.getEnergyReserve())
+        int freeCapacity = capacity - target.getEnergyReserve();
+
+        if (amount > freeCapacity)
             return false;
 
         station.consumeEnergy(amount);
@@ -87,22 +96,22 @@ public class DefaultStationMediator implements StationMediator {
     }
 
     @Override
-    public void transferEnergy(int fromModuleId, int toModuleId, int amount) {
+    public void transferEnergy(int fromModuleIndex, int toModuleIndex, int amount) {
         if (amount <= 0)
             throw new IllegalArgumentException("Energy amount must be positive");
 
-        Module source = findModule(fromModuleId);
-        Module target = findModule(toModuleId);
+        Module source = findModule(fromModuleIndex);
+        Module target = findModule(toModuleIndex);
 
         commandCenter.transferEnergy(source, target, amount);
     }
 
     @Override
-    public boolean conductResearch(int moduleId, int efficiencyBonus) {
+    public boolean conductResearch(int moduleIndex, int efficiencyBonus) {
         if (efficiencyBonus <= 0)
             throw new IllegalArgumentException("Efficiency bonus must be positive");
 
-        return commandCenter.conductResearch(findModule(moduleId), efficiencyBonus);
+        return commandCenter.conductResearch(findModule(moduleIndex), efficiencyBonus);
     }
 
     @Override
@@ -113,7 +122,7 @@ public class DefaultStationMediator implements StationMediator {
         if (name == null || name.isBlank())
             throw new IllegalArgumentException("Module name cannot be empty");
 
-        String normalizedType = type.trim().toLowerCase();
+        String normalizedType = type.trim().toLowerCase(Locale.ROOT);
 
         Module module;
 
@@ -138,7 +147,6 @@ public class DefaultStationMediator implements StationMediator {
         }
 
         commandCenter.add(module);
-
         return module;
     }
 
@@ -154,20 +162,17 @@ public class DefaultStationMediator implements StationMediator {
     }
 
     @Override
-    public String getStatus(Integer moduleId) {
-        if (moduleId != null)
-            return findModule(moduleId).toString();
+    public String getStatus(Integer moduleIndex) {
+        if (moduleIndex != null)
+            return findModule(moduleIndex).toString();
 
         StringBuilder result = new StringBuilder();
 
         result.append("Station status\n");
         result.append("Modules: ").append(station.getStationSize()).append("\n");
-
         result.append("Energy reserve: ").append(station.getEnergyReserve()).append("\n");
 
-        for (Module module : station) {
-            result.append(module).append("\n");
-        }
+        for (Module module : station) result.append(module).append("\n");
 
         return result.toString();
     }

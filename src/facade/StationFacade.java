@@ -1,9 +1,10 @@
 package facade;
 
+import command.CommandReceiver;
 import mediator.StationMediator;
 import module.Module;
 
-public class StationFacade {
+public class StationFacade implements CommandReceiver {
 
     private final StationMediator mediator;
 

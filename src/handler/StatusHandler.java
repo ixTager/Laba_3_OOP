@@ -2,22 +2,46 @@ package handler;
 
 import command.Command;
 import command.CommandReceiver;
+import command.StatusCommand;
 
-public class StatusHandler implements Command {
+public class StatusHandler extends Handler {
+
     private final CommandReceiver commandReceiver;
-    private final Integer moduleId;
 
-
-    public StatusHandler(CommandReceiver commandReceiver, Integer moduleId) {
+    public StatusHandler(CommandReceiver commandReceiver) {
         if (commandReceiver == null)
-            throw new IllegalArgumentException("commandReceiver cannot be null");
+            throw new IllegalArgumentException("CommandReceiver cannot be null");
 
         this.commandReceiver = commandReceiver;
-        this.moduleId = moduleId;
     }
 
     @Override
-    public void execute() {
-        System.out.println(commandReceiver.getStatus(moduleId));
+    public Command handle(String input) {
+        if (input == null || input.isBlank())
+            return passToNext(input);
+
+        String[] parts = input.trim().split("\\s+");
+
+        if (!parts[0].equalsIgnoreCase("status"))
+            return passToNext(input);
+
+        if (parts.length > 2)
+            throw new IllegalArgumentException("Usage: status [moduleId]");
+
+        Integer moduleId = null;
+
+        if (parts.length == 2) {
+            try {
+                moduleId = Integer.parseInt(parts[1]);
+            }
+            catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Module ID must be an integer", e);
+            }
+
+            if (moduleId < 0)
+                throw new IllegalArgumentException("Module ID cannot be negative");
+        }
+
+        return new StatusCommand(commandReceiver, moduleId);
     }
 }
