@@ -15,35 +15,29 @@ public class AsteroidField implements Environment {
 
     @Override
     public double getConsumptionMultiplier(Module module) {
-        if (module == null) {
+        if (module == null)
             throw new IllegalArgumentException("Module cannot be null");
-        }
 
         return 1.0;
     }
 
     @Override
     public boolean allows(Module module, EnvironmentAction action) {
-        if (module == null || action == null) {
-            return false;
-        }
-
-        if (action == EnvironmentAction.RESEARCH) {
-            return false;
-        }
+        if (module == null)
+            throw new IllegalArgumentException("Module cannot be null");
+        if (action == null)
+            throw new IllegalArgumentException("Action cannot be null");
+        if (action == EnvironmentAction.RESEARCH) return false;
 
         return true;
     }
 
     @Override
     public void applyEffect(Module module, long tick) {
-        if (module == null) {
+        if (module == null)
             throw new IllegalArgumentException("Module cannot be null");
-        }
-
-        if (tick < 0) {
+        if (tick < 0)
             throw new IllegalArgumentException("Tick cannot be negative");
-        }
 
         InteractionStrategies.forModule(module, DAMAGE_AMOUNT).apply(module);
     }

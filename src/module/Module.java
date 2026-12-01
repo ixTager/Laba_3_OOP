@@ -140,6 +140,13 @@ public abstract class Module implements IObservable {
         }
     }
 
+    public void setName(String name) {
+        if (name == null || name.isBlank())
+            throw new IllegalArgumentException("Module name cannot be blank");
+
+        this.name = name.trim();
+    }
+
     public void takeDamage(int amount) {
         if (amount < 0) {
             throw new IllegalArgumentException("Damage cannot be negative");

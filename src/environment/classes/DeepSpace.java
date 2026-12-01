@@ -17,9 +17,8 @@ public class DeepSpace implements Environment {
 
     @Override
     public double getConsumptionMultiplier(Module module) {
-        if (module == null) {
+        if (module == null)
             throw new IllegalArgumentException("Module cannot be null");
-        }
 
         return CONSUMPTION_MULTIPLIER;
     }
@@ -31,13 +30,10 @@ public class DeepSpace implements Environment {
 
     @Override
     public void applyEffect(Module module, long tick) {
-        if (module == null) {
+        if (module == null)
             throw new IllegalArgumentException("Module cannot be null");
-        }
-
-        if (tick < 0) {
+        if (tick < 0)
             throw new IllegalArgumentException("Tick cannot be negative");
-        }
 
         if (tick > 0 && tick % DAMAGE_INTERVAL == 0) {
             InteractionStrategies.forModule(module, PERIODIC_DAMAGE).apply(module);

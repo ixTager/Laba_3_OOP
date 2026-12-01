@@ -36,8 +36,36 @@ public class CommandCenter implements IObserver {
         this.station = station;
     }
 
+    private int durabilityPercent(Module module) {
+        int max = module.getDurability().getMaxDurability();
+
+        if (max <= 0) return 0;
+
+        return module.getDurability().getValue() * 100 / max;
+    }
+
     public int getTotalDamage() {
         return totalDamage;
+    }
+
+    public String getSafetyStatus() {
+        int level = getSafetyLevel();
+
+        if (level >= 70) return "NORMAL";
+        if (level >= 40) return "WARNING";
+        return "CRITICAL";
+    }
+
+    public int getSafetyLevel() {
+        int sum = 0;
+        int count = 0;
+
+        for (Module module : station) {
+            sum += durabilityPercent(module);
+            count++;
+        }
+
+        return count == 0 ? 100 : sum / count;
     }
 
     public int getDamageEvents() {

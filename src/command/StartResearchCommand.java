@@ -20,6 +20,7 @@ public class StartResearchCommand implements Command {
 
     @Override
     public void execute() {
-        commandReceiver.startResearch(moduleIndex, efficiencyBonus);
+        if (!commandReceiver.startResearch(moduleIndex, efficiencyBonus))
+            System.out.println("Исследование не выполнено: действие запрещено окружением");
     }
 }

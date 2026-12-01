@@ -1,4 +1,3 @@
-
 import command.Command;
 import command.CommandCenter;
 import environment.Environment;
@@ -14,7 +13,6 @@ import module.fabric.StandardModuleFactory;
 import station.Station;
 
 public class Test {
-
     private static final int STATION_CAPACITY = 10;
 
     private Environment createTestEnvironment() {

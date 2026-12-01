@@ -27,7 +27,10 @@ public class EnvironmentProxy implements Environment {
 
     @Override
     public boolean allows(Module module, EnvironmentAction action) {
-        if (module == null || action == null) return false;
+        if (module == null)
+            throw new IllegalArgumentException("Module cannot be null");
+        if (action == null)
+            throw new IllegalArgumentException("Action cannot be null");
 
         return environment.allows(module, action);
     }

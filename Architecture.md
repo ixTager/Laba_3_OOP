@@ -19,6 +19,7 @@ abstract class Module {
   + deactivate(): void
   + takeDamage(amount): void
   + changeEfficiency(delta): void
+  + setName(name): void
   + subscribe(observer): void
   + unsubscribe(observer): void
   + notifyObservers(event): void
@@ -157,6 +158,9 @@ class CommandCenter {
   + transferEnergy(source, target, amount): void
   + conductResearch(module, bonus): boolean
   + repairModule(module, amount): boolean
+  + getOxygenLevel(): int
+  + getSafetyLevel(): int
+  + getSafetyStatus(): String
   + onModuleEvent(event): void
 }
 
@@ -253,22 +257,29 @@ interface StationMediator {
     + repairModule(index, amount): boolean
     + distributeEnergy(index, percent): boolean
     + transferEnergy(from, to, amount): void
+    + requestEnergy(index, amount): boolean
     + conductResearch(index, bonus): boolean
     + buildModule(type, name): Module
     + getModules(): List<Module>
     + getStatus(index): String
+    + getDamageNotifications(): int
 }
 
 class DefaultStationMediator {
     - station: Station
     - commandCenter: CommandCenter
     - moduleFactory: ModuleFactory
+    - damageNotifications: int
+    + onModuleEvent(event): void
+    - supplyEnergy(target, amount): boolean
 }
 
+IObserver <|-- StationMediator
 StationMediator <|.. DefaultStationMediator
 DefaultStationMediator --> Station
 DefaultStationMediator --> CommandCenter
 DefaultStationMediator --> ModuleFactory
+Module ..> DefaultStationMediator : события (Observer)
 
 interface Command {
     + execute(): void
@@ -287,10 +298,19 @@ interface CommandReceiver {
 
 class StationFacade {
     - mediator: StationMediator
+    - chain: Handler
+    + processInput(input): void
+    + requestEnergy(index, amount): boolean
 }
 
 StationFacade ..|> CommandReceiver
 StationFacade --> StationMediator
+StationFacade --> Handler : первое звено цепочки
+Handler ..> Command : создаёт
+CommandReceiver <.. Handler : передаёт в команды
+
+class Main
+Main --> StationFacade : processInput(строка)
 
 class ActivateModuleCommand
 class DeactivateModuleCommand
@@ -322,6 +342,7 @@ CommandReceiver <.. StatusCommand
 abstract class Handler {
     # next: Handler
     + handle(input): Command
+    # passToNext(input): Command
     + setNext(next): Handler
 }
 
@@ -350,61 +371,3 @@ Handler --> Handler : next
 @enduml
 
 ```
-
-## 2. Паттерны
-
-### Абстрактная фабрика (Abstract Factory)
-
-ModuleFactory объявляет методы создания трёх категорий модулей: жилых, энергетических и исследовательских. StandardModuleFactory и AdvancedModuleFactory реализуют эти методы, создавая разные наборы конкретных модулей. Это позволяет создавать семейства объектов без привязки клиентского кода к конкретным классам.
-
-### Итератор (Iterator)
-
-StationIterator обеспечивает последовательный обход модулей станции. Station предоставляет собственный итератор и поддерживает интерфейс Iterable<Module>, благодаря чему модули можно перебирать с помощью цикла for-each.
-
-### Наблюдатель (Observer)
-
-Паттерн Observer используется для оповещения командного центра о событиях, происходящих с модулями. Module реализует интерфейс IObservable, а CommandCenter реализует IObserver. При активации, повреждении, уничтожении и изменении энергетического резерва модуль отправляет соответствующее событие наблюдателям. Предусмотрены подписка и отписка от уведомлений, а также защита от повторной подписки одного наблюдателя.
-
-### Заместитель (Proxy)
-
-EnvironmentProxy реализует интерфейс Environment и выступает посредником между командным центром и конкретным окружением. Перед выполнением разрешённых операций он проверяет доступность действий с помощью метода allows(). После проверки запрос передаётся реальному объекту окружения. Это позволяет ограничивать действия в зависимости от условий среды.
-
-### Стратегия (Strategy)
-
-Паттерн Strategy используется для выбора алгоритма воздействия на разные категории модулей. Интерфейс InteractionStrategy определяет общий метод применения воздействия. Классы ResidentialStrategy, EnergyStrategy и ResearchStrategy реализуют разные варианты поведения. Эти стратегии используются в DeepSpace и SolarStorm, что позволяет изменять алгоритм воздействия в зависимости от типа модуля без изменения общей логики взаимодействия.
-
-### Посредник (Mediator)
-
-Интерфейс StationMediator определяет операции управления станцией. Класс DefaultStationMediator реализует этот интерфейс и координирует взаимодействие объектов Station, CommandCenter и ModuleFactory. Посредник отвечает за поиск модулей по индексу, активацию, деактивацию, перемещение, ремонт, распределение энергии, исследования и строительство модулей.
-
-### Команда (Command)
-
-Интерфейс Command определяет метод execute(). Отдельные классы команд инкапсулируют операции управления станцией: активацию, деактивацию, перемещение, ремонт, распределение энергии, исследование, строительство и получение статуса. Команды обращаются к получателю CommandReceiver, не выполняя операции самостоятельно.
-
-### Фасад (Facade)
-
-Класс StationFacade предоставляет единый интерфейс для взаимодействия с подсистемой станции. Он реализует CommandReceiver и передаёт выполнение операций объекту StationMediator. Благодаря этому обработчикам команд не требуется знать внутреннее устройство станции и командного центра.
-
-### Цепочка обязанностей (Chain of Responsibility)
-
-Абстрактный класс Handler содержит ссылку на следующий обработчик и определяет метод handle(). Конкретные обработчики распознают текстовые команды activate, deactivate, move, repair, energy, research, build, status и help. Если команда не соответствует назначению текущего обработчика, он передаёт её следующему элементу цепочки.
-## 3. Результаты сценариев
-
-Команда компиляции:
-
-## 3. Результаты сценариев
-
-Для проверки интеграции компонентов используется класс Test, содержащий пять демонстрационных сценариев.
-
-1. **Строительство и активация модулей.** Проверяется создание солнечной панели и жилого отсека, выполнение команд активации и получение состояния станции.
-2. **Ремонт и распределение энергии.** Проверяются повреждение модуля, восстановление прочности и передача энергии из резерва станции модулю.
-3. **Перемещение и исследование.** Проверяются перемещение биолаборатории на позицию с индексом 0 и увеличение эффективности в результате исследования.
-4. **Взаимодействие через Mediator и Observer.** Проверяются создание реактора и физической лаборатории, передача энергии между ними, получение уведомления о повреждении и вывод статистики командного центра.
-5. **Обработка ошибочных команд.** Проверяется реакция на некорректные аргументы, неизвестные команды и неправильное количество параметров.
-
-Последний запуск программы подтвердил успешное выполнение всех пяти сценариев. Проверены основные операции станции, взаимодействие компонентов и обработка ошибочного пользовательского ввода.
-## 4. Вывод
-
-В ходе лабораторной работы реализована и интегрирована система управления орбитальной станцией. В проекте применены паттерны Abstract Factory, Iterator, Observer, Proxy, Strategy, Mediator, Command, Facade и Chain of Responsibility.
-
-Реализованы создание и управление модулями, обработка событий, взаимодействие с окружающей средой, координация компонентов станции и обработка пользовательских команд. Проведено тестирование основных сценариев работы системы и обработки некорректного ввода.

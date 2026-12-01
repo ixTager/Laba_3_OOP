@@ -20,6 +20,11 @@ public class DistributeEnergyCommand implements Command {
 
     @Override
     public void execute() {
-        commandReceiver.distributeEnergy(moduleIndex, percent);
+        if (commandReceiver.distributeEnergy(moduleIndex, percent))
+            System.out.println("Модулю с ID:" + moduleIndex + " выдано " + percent
+                    + "% его ёмкости из резерва станции");
+        else
+            System.out.println("Энергия не распределена: в резерве станции недостаточно энергии "
+                    + "или у модуля нет свободной ёмкости");
     }
 }

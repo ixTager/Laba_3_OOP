@@ -5,7 +5,6 @@ import command.CommandReceiver;
 import command.StatusCommand;
 
 public class StatusHandler extends Handler {
-
     private final CommandReceiver commandReceiver;
 
     public StatusHandler(CommandReceiver commandReceiver) {

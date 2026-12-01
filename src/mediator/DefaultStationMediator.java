@@ -3,7 +3,9 @@ package mediator;
 
 import command.CommandCenter;
 import module.Module;
+import module.events.ModuleEvent;
 import module.fabric.ModuleFactory;
+import module.types.energyRelated.EnergyModule;
 import station.Station;
 
 import java.util.ArrayList;
@@ -14,12 +16,9 @@ public class DefaultStationMediator implements StationMediator {
     private final Station station;
     private final CommandCenter commandCenter;
     private final ModuleFactory moduleFactory;
+    private int damageNotifications = 0;
 
-    public DefaultStationMediator(
-            Station station,
-            CommandCenter commandCenter,
-            ModuleFactory moduleFactory
-    ) {
+    public DefaultStationMediator(Station station, CommandCenter commandCenter, ModuleFactory moduleFactory) {
         if (station == null)
             throw new IllegalArgumentException("Station cannot be null");
         if (commandCenter == null)
@@ -32,9 +31,13 @@ public class DefaultStationMediator implements StationMediator {
         this.station = station;
         this.commandCenter = commandCenter;
         this.moduleFactory = moduleFactory;
+
+        for (Module module : station) {
+            module.subscribe(this);
+        }
     }
 
-    private String formatModule(Module module, int index) {
+    private String printModuleStat(Module module, int index) {
         return
                 "Index: " + index
                 + ", ID: " + module.getId()
@@ -45,6 +48,77 @@ public class DefaultStationMediator implements StationMediator {
                 + ", Durability: " + module.getDurability().getValue()
                 + ", Energy: " + module.getEnergyReserve()
                 + "/" + module.getCapacity().getValue();
+    }
+
+    private void handleDamage(ModuleEvent event) {
+        Module module = station.findById(event.getModuleId());
+
+        if (module == null) return;
+
+        damageNotifications++;
+
+        System.out.println("Повреждение модуля #" + module.getId()
+                + ": -" + event.getAmount()
+                + ", прочность " + module.getDurability().getValue()
+                + "/" + module.getDurability().getMaxDurability());
+
+        if (module instanceof EnergyModule || module.getDurability().getValue() == 0) return;
+
+        int capacity = module.getCapacity().getValue();
+        int free = capacity - module.getEnergyReserve();
+        int amount = Math.min(Math.max(1, capacity / 4), free);
+
+        if (amount > 0)
+            supplyEnergy(module, amount);
+    }
+
+    private void handleDestroyed(ModuleEvent event) {
+        if (event == null)
+            throw new IllegalArgumentException("Event cannot be null");
+
+        Module module = station.findById(event.getModuleId());
+
+        System.out.println("Модуль #" + event.getModuleId() + " уничтожен");
+
+        if (module != null) module.unsubscribe(this);
+    }
+
+    private boolean supplyEnergy(Module target, int amount) {
+        if (target == null)
+            throw new IllegalArgumentException("Target cannot be null");
+        if (amount <= 0)
+            throw new IllegalArgumentException("Amount must be positive");
+
+        int free = target.getCapacity().getValue() - target.getEnergyReserve();
+
+        if (amount > free) {
+            System.out.println("Модуль #" + target.getId()
+                    + " не может принять " + amount + " энергии (свободно " + free + ")");
+            return false;
+        }
+
+        for (Module source : station) {
+            if (source == target || !(source instanceof EnergyModule)) continue;
+            if (source.getEnergyReserve() < amount) continue;
+
+            commandCenter.transferEnergy(source, target, amount);
+
+            System.out.println("Модуль #" + target.getId()
+                    + " получил " + amount + " энергии от модуля #" + source.getId());
+            return true;
+        }
+
+        if (station.getEnergyReserve() >= amount) {
+            station.consumeEnergy(amount);
+            target.addEnergy(amount);
+
+            System.out.println("Модуль #" + target.getId()
+                    + " получил " + amount + " энергии из резерва станции");
+            return true;
+        }
+
+        System.out.println("Нет доступной энергии для модуля #" + target.getId());
+        return false;
     }
 
     @Override
@@ -91,19 +165,15 @@ public class DefaultStationMediator implements StationMediator {
 
         int amount = (int) ((long) capacity * percent / 100);
 
-        if (amount <= 0)
-            return false;
+        if (amount <= 0) return false;
 
-        if (station.getEnergyReserve() < amount)
-            return false;
+        if (station.getEnergyReserve() < amount) return false;
 
         int freeCapacity = capacity - target.getEnergyReserve();
 
-        if (amount > freeCapacity)
-            return false;
+        if (amount > freeCapacity) return false;
 
         station.consumeEnergy(amount);
-
         target.addEnergy(amount);
         return true;
     }
@@ -120,6 +190,14 @@ public class DefaultStationMediator implements StationMediator {
     }
 
     @Override
+    public boolean requestEnergy(int moduleIndex, int amount) {
+        if (amount <= 0)
+            throw new IllegalArgumentException("Energy amount must be positive");
+
+        return supplyEnergy(findModule(moduleIndex), amount);
+    }
+
+    @Override
     public boolean conductResearch(int moduleIndex, int efficiencyBonus) {
         if (efficiencyBonus <= 0)
             throw new IllegalArgumentException("Efficiency bonus must be positive");
@@ -131,15 +209,14 @@ public class DefaultStationMediator implements StationMediator {
     public Module buildModule(String type, String name) {
         if (type == null || type.isBlank())
             throw new IllegalArgumentException("Module type cannot be empty");
-
         if (name == null || name.isBlank())
             throw new IllegalArgumentException("Module name cannot be empty");
 
-        String normalizedType = type.trim().toLowerCase(Locale.ROOT);
+        String templateString = type.trim().toLowerCase();
 
         Module module;
 
-        switch (normalizedType) {
+        switch (templateString) {
             case "crew":
             case "residential":
                 module = moduleFactory.createResidentialModule();
@@ -159,7 +236,9 @@ public class DefaultStationMediator implements StationMediator {
                 throw new IllegalArgumentException("Unknown module type: " + type);
         }
 
+        module.setName(name);
         commandCenter.add(module);
+        module.subscribe(this);
         return module;
     }
 
@@ -177,7 +256,7 @@ public class DefaultStationMediator implements StationMediator {
     @Override
     public String getStatus(Integer moduleIndex) {
         if (moduleIndex != null) {
-            return formatModule(findModule(moduleIndex), moduleIndex);
+            return printModuleStat(findModule(moduleIndex), moduleIndex);
         }
 
         StringBuilder result = new StringBuilder();
@@ -190,7 +269,7 @@ public class DefaultStationMediator implements StationMediator {
         int index = 0;
 
         for (Module module : station) {
-            result.append(formatModule(module, index)).append("\n");
+            result.append(printModuleStat(module, index)).append("\n");
             index++;
         }
 
@@ -205,5 +284,19 @@ public class DefaultStationMediator implements StationMediator {
     @Override
     public void consumeEnergyForTick() {
         commandCenter.consumeEnergyForTick();
+    }
+
+    @Override
+    public int getDamageNotifications() {
+        return damageNotifications;
+    }
+
+    @Override
+    public void onModuleEvent(ModuleEvent event) {
+        switch (event.getType()) {
+            case DAMAGED -> handleDamage(event);
+            case DESTROYED -> handleDestroyed(event);
+            default -> { }
+        }
     }
 }

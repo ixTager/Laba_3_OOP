@@ -15,5 +15,6 @@ public class DeactivateModuleCommand implements Command {
     @Override
     public void execute() {
         commandReceiver.deactivateModule(moduleId);
+        System.out.println("Деактивирован модуль с ID " + moduleId);
     }
 }

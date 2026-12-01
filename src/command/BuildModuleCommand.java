@@ -1,5 +1,7 @@
 package command;
 
+import module.Module;
+
 public class BuildModuleCommand implements Command {
     private final CommandReceiver commandReceiver;
     private final String category;
@@ -7,7 +9,7 @@ public class BuildModuleCommand implements Command {
 
     public BuildModuleCommand(CommandReceiver commandReceiver, String category, String name) {
         if (commandReceiver == null)
-            throw new IllegalArgumentException("commandReceiver cannot be null");
+            throw new IllegalArgumentException("СcommandReceiver cannot be null");
         if (category == null || category.isBlank())
             throw new IllegalArgumentException("Category cannot be blank or null");
         if (name == null || name.isBlank())
@@ -20,6 +22,8 @@ public class BuildModuleCommand implements Command {
 
     @Override
     public void execute() {
-        commandReceiver.buildModule(category, name);
+        Module built = commandReceiver.buildModule(category, name);
+        System.out.println("Построен модуль ID " + built.getId()
+                + " (" + built.getType() + "): " + built.getName());
     }
 }

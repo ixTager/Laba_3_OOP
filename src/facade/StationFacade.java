@@ -1,18 +1,44 @@
 package facade;
 
+import command.Command;
 import command.CommandReceiver;
+import handler.*;
 import mediator.StationMediator;
 import module.Module;
 
 public class StationFacade implements CommandReceiver {
-
     private final StationMediator mediator;
+    private final Handler chain;
 
     public StationFacade(StationMediator mediator) {
         if (mediator == null)
             throw new IllegalArgumentException("Mediator cannot be null");
 
         this.mediator = mediator;
+        this.chain = buildChain();
+    }
+
+    private Handler buildChain() {
+        Handler first = new ActivateHandler(this);
+
+        first.setNext(new DeactivateHandler(this))
+                .setNext(new MoveHandler(this))
+                .setNext(new RepairHandler(this))
+                .setNext(new EnergyHandler(this))
+                .setNext(new ResearchHandler(this))
+                .setNext(new BuildHandler(this))
+                .setNext(new StatusHandler(this))
+                .setNext(new HelpHandler());
+
+        return first;
+    }
+
+    public void processInput(String input) {
+        if (input == null || input.isBlank())
+            throw new IllegalArgumentException("Empty command. Type 'help' for the list of commands");
+
+        Command command = chain.handle(input);
+        command.execute();
     }
 
     public void activateModule(int moduleId) {

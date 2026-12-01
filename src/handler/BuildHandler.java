@@ -14,6 +14,13 @@ public class BuildHandler extends Handler {
         this.commandReceiver = commandReceiver;
     }
 
+    private static String stripQuotes(String name) {
+        if (name.length() >= 2 && name.startsWith("\"") && name.endsWith("\""))
+            return name.substring(1, name.length() - 1).trim();
+
+        return name;
+    }
+
     @Override
     public Command handle(String input) {
         if (input == null || input.isBlank())
@@ -28,7 +35,7 @@ public class BuildHandler extends Handler {
             throw new IllegalArgumentException("Usage: build <type> <name>");
 
         String type = parts[1];
-        String name = parts[2];
+        String name = stripQuotes(parts[2].trim());
 
         return new BuildModuleCommand(commandReceiver, type, name);
     }

@@ -19,6 +19,8 @@ public class RepairModuleCommand implements Command {
 
     @Override
     public void execute() {
-        commandReceiver.repairModule(moduleId, amount);
+        if (!commandReceiver.repairModule(moduleId, amount))
+            System.out.println("Ремонт не выполнен: модуль c ID" + moduleId
+                    + " не повреждён или действие запрещено окружением");
     }
 }

@@ -15,5 +15,6 @@ public class ActivateModuleCommand implements Command {
     @Override
     public void execute() {
         commandReceiver.activateModule(moduleId);
+        System.out.println("Активирован модуль с ID " + moduleId);
     }
 }
