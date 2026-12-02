@@ -8,7 +8,6 @@ import module.types.residential.ResidentialModule;
 import module.types.residential.impl.MedicalCabin;
 
 public class AdvancedModuleFactory implements  ModuleFactory {
-
     public ResidentialModule createResidentialModule() {
         return new MedicalCabin();
     }

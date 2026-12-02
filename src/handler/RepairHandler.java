@@ -20,9 +20,8 @@ public class RepairHandler extends Handler {
     public Command handle(String input) {
         int moduleIndex;
 
-        if (input == null || input.isBlank()) {
+        if (input == null || input.isBlank())
             return passToNext(input);
-        }
 
         String[] parts = input.trim().split("\\s+");
 

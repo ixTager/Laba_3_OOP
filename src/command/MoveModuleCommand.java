@@ -19,5 +19,6 @@ public class MoveModuleCommand implements Command {
     @Override
     public void execute() {
         commandReceiver.moveModule(fromIndex, toIndex);
+        System.out.println("Модуль перемещён: позиция " + fromIndex + " -> " + toIndex);
     }
 }

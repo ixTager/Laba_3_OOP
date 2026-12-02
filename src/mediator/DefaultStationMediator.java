@@ -255,9 +255,10 @@ public class DefaultStationMediator implements StationMediator {
 
     @Override
     public String getStatus(Integer moduleIndex) {
-        if (moduleIndex != null) {
+        int index = 0;
+
+        if (moduleIndex != null)
             return printModuleStat(findModule(moduleIndex), moduleIndex);
-        }
 
         StringBuilder result = new StringBuilder();
 
@@ -266,7 +267,10 @@ public class DefaultStationMediator implements StationMediator {
 
         result.append("Energy reserve: ").append(station.getEnergyReserve()).append("\n");
 
-        int index = 0;
+        int oxygen = commandCenter.getOxygenLevel();
+        result.append("Oxygen: ").append(oxygen < 0 ? "(no residential modules)" : oxygen + "%").append("\n");
+        result.append("Safety: ").append(commandCenter.getSafetyLevel())
+                .append("% (").append(commandCenter.getSafetyStatus()).append(")\n");
 
         for (Module module : station) {
             result.append(printModuleStat(module, index)).append("\n");

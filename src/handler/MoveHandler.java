@@ -16,6 +16,9 @@ public class MoveHandler extends Handler {
 
     @Override
     public Command handle(String input) {
+        int fromIndex;
+        int toIndex;
+
         if (input == null || input.isBlank())
             return passToNext(input);
 
@@ -26,9 +29,6 @@ public class MoveHandler extends Handler {
 
         if (parts.length != 3)
             throw new IllegalArgumentException("Usage: move <fromIndex> <toIndex>");
-
-        int fromIndex;
-        int toIndex;
 
         try {
             fromIndex = Integer.parseInt(parts[1]);

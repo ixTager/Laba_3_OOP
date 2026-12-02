@@ -16,6 +16,8 @@ public class StatusHandler extends Handler {
 
     @Override
     public Command handle(String input) {
+        Integer moduleId = null;
+        
         if (input == null || input.isBlank())
             return passToNext(input);
 
@@ -25,20 +27,18 @@ public class StatusHandler extends Handler {
             return passToNext(input);
 
         if (parts.length > 2)
-            throw new IllegalArgumentException("Usage: status [moduleId]");
-
-        Integer moduleId = null;
+            throw new IllegalArgumentException("Usage: status [index]");
 
         if (parts.length == 2) {
             try {
                 moduleId = Integer.parseInt(parts[1]);
             }
             catch (NumberFormatException e) {
-                throw new IllegalArgumentException("Module ID must be an integer", e);
+                throw new IllegalArgumentException("Module index must be an integer", e);
             }
 
             if (moduleId < 0)
-                throw new IllegalArgumentException("Module ID cannot be negative");
+                throw new IllegalArgumentException("Module index cannot be negative");
         }
 
         return new StatusCommand(commandReceiver, moduleId);

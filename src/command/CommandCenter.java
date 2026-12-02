@@ -8,6 +8,7 @@ import module.ModuleState;
 import module.events.IObserver;
 import module.events.ModuleEvent;
 import module.types.research.ResearchModule;
+import module.types.residential.ResidentialModule;
 import station.Station;
 import module.Module;
 
@@ -46,6 +47,22 @@ public class CommandCenter implements IObserver {
 
     public int getTotalDamage() {
         return totalDamage;
+    }
+
+    public int getOxygenLevel() {
+        int sum = 0;
+        int count = 0;
+
+        for (Module module : station) {
+            if (!(module instanceof ResidentialModule)) continue;
+
+            count++;
+
+            if (module.getState() == ModuleState.ON)
+                sum += durabilityPercent(module);
+        }
+
+        return count == 0 ? -1 : sum / count;
     }
 
     public String getSafetyStatus() {
@@ -179,10 +196,12 @@ public class CommandCenter implements IObserver {
     }
 
     public void printStats() {
-        System.out.println("===== Статистика командного центра =====");
+        System.out.println("Статистика командного центра\n");
         System.out.println("Окружение: " + proxy.getName());
         System.out.println("Модулей на станции: " + station.getStationSize());
         System.out.println("Энергия станции: " + station.getEnergyReserve());
+        System.out.println("Кислород: " + (getOxygenLevel() < 0 ? "н/д (нет жилых модулей)" : getOxygenLevel() + "%"));
+        System.out.println("Безопасность: " + getSafetyLevel() + "% (" + getSafetyStatus() + ")");
         System.out.println("Суммарный урон: " + totalDamage + " (событий: " + damageEvents + ")");
         System.out.println("Уничтожено модулей: " + destroyedModuleIds.size() + " " + destroyedModuleIds);
         System.out.println("Активаций: " + activations);
@@ -191,9 +210,9 @@ public class CommandCenter implements IObserver {
         for (Module module : station) {
             System.out.println(
                     "#" + module.getId() + " " + module.getType()
-                    + " прочность " + module.getDurability().getValue() + "/" + module.getDurability().getMaxDurability()
-                    + ", эффективность " + module.getEfficiency()
-                    + ", состояние " + module.getState());
+                        + " прочность " + module.getDurability().getValue() + "/" + module.getDurability().getMaxDurability()
+                        + ", эффективность " + module.getEfficiency()
+                        + ", состояние " + module.getState());
         }
     }
 
@@ -211,8 +230,8 @@ public class CommandCenter implements IObserver {
 
         module.changeEfficiency(efficiencyBonus);
 
-        System.out.println("Research completed for module " + module.getId() +
-                ", efficiency increased by " + efficiencyBonus);
+        System.out.println("Research completed for module " + module.getId()
+                + ", efficiency increased by " + efficiencyBonus);
 
         return true;
     }
@@ -220,10 +239,8 @@ public class CommandCenter implements IObserver {
     public boolean repairModule(Module module, int amount) {
         if (module == null)
             throw new IllegalArgumentException("Module cannot be null");
-
         if (amount <= 0)
             throw new IllegalArgumentException("Repair amount must be positive");
-
         if (!isActionAllowed(module, EnvironmentAction.REPAIR))
             return false;
 
@@ -246,13 +263,10 @@ public class CommandCenter implements IObserver {
             throw new IllegalArgumentException("Source module cannot be null");
         if (target == null)
             throw new IllegalArgumentException("Target module cannot be null");
-
         if (source == target)
             throw new IllegalArgumentException("Cannot transfer energy to the same module");
-
         if (amount <= 0)
             throw new IllegalArgumentException("Amount must be positive");
-
         if (!isActionAllowed(source, EnvironmentAction.ENERGY_TRANSFER)
                 || !isActionAllowed(target, EnvironmentAction.ENERGY_TRANSFER))
             throw new IllegalStateException("Energy transfer is not allowed");
@@ -267,10 +281,8 @@ public class CommandCenter implements IObserver {
             throw exception;
         }
 
-        System.out.println(
-                "Transferred " + amount + " energy from module "
-                        + source.getId() + " to module " + target.getId()
-        );
+        System.out.println("Transferred " + amount + " energy from module "
+                + source.getId() + " to module " + target.getId());
     }
 
     public void subscribeToModules() {

@@ -28,17 +28,17 @@ public class ResearchHandler extends Handler {
             return passToNext(input);
 
         if (parts.length != 2)
-            throw new IllegalArgumentException("Usage: research <moduleId>");
+            throw new IllegalArgumentException("Usage: research <index>");
 
         try {
             moduleId = Integer.parseInt(parts[1]);
         }
         catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Module ID must be an integer", e);
+            throw new IllegalArgumentException("Module index must be an integer", e);
         }
 
         if (moduleId < 0)
-            throw new IllegalArgumentException("Module ID cannot be negative");
+            throw new IllegalArgumentException("Module index cannot be negative");
 
         return new StartResearchCommand(commandReceiver, moduleId, DEFAULT_EFFICIENCY_BONUS);
     }

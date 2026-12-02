@@ -1,4 +1,4 @@
-## 1. UML-диаграмма классов
+## UML-диаграмма классов
 
 ```plantuml
 @startuml
@@ -309,9 +309,6 @@ StationFacade --> Handler : первое звено цепочки
 Handler ..> Command : создаёт
 CommandReceiver <.. Handler : передаёт в команды
 
-class Main
-Main --> StationFacade : processInput(строка)
-
 class ActivateModuleCommand
 class DeactivateModuleCommand
 class MoveModuleCommand
@@ -369,5 +366,5 @@ Handler <|-- HelpHandler
 Handler --> Handler : next
 
 @enduml
-
 ```
+

@@ -49,6 +49,10 @@ public class StationFacade implements CommandReceiver {
         mediator.deactivateModule(moduleId);
     }
 
+    public boolean requestEnergy(int moduleIndex, int amount) {
+        return mediator.requestEnergy(moduleIndex, amount);
+    }
+
     public void moveModule(int fromIndex, int toIndex) {
         mediator.moveModule(fromIndex, toIndex);
     }

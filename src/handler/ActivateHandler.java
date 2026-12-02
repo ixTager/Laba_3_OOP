@@ -5,7 +5,6 @@ import command.Command;
 import command.CommandReceiver;
 
 public class ActivateHandler extends Handler {
-
     private final CommandReceiver commandReceiver;
 
     public ActivateHandler(CommandReceiver commandReceiver) {
@@ -17,6 +16,8 @@ public class ActivateHandler extends Handler {
 
     @Override
     public Command handle(String input) {
+        int moduleId;
+
         if (input == null || input.isBlank())
             return passToNext(input);
 
@@ -26,19 +27,17 @@ public class ActivateHandler extends Handler {
             return passToNext(input);
 
         if (parts.length != 2)
-            throw new IllegalArgumentException("Usage: activate <moduleId>");
-
-        int moduleId;
+            throw new IllegalArgumentException("Usage: activate <index>");
 
         try {
             moduleId = Integer.parseInt(parts[1]);
         }
         catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Module ID must be an integer", e);
+            throw new IllegalArgumentException("Module index must be an integer", e);
         }
 
         if (moduleId < 0)
-            throw new IllegalArgumentException("Module ID cannot be negative");
+            throw new IllegalArgumentException("Module index cannot be negative");
 
         return new ActivateModuleCommand(commandReceiver, moduleId);
     }

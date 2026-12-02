@@ -16,6 +16,9 @@ public class EnergyHandler extends Handler {
 
     @Override
     public Command handle(String input) {
+        int moduleId;
+        int percent;
+
         if (input == null || input.isBlank())
             return passToNext(input);
 
@@ -25,22 +28,18 @@ public class EnergyHandler extends Handler {
             return passToNext(input);
 
         if (parts.length != 3)
-            throw new IllegalArgumentException("Usage: energy <moduleId> <percent>");
-
-        int moduleId;
-        int percent;
+            throw new IllegalArgumentException("Usage: energy <index> <percent>");
 
         try {
             moduleId = Integer.parseInt(parts[1]);
             percent = Integer.parseInt(parts[2]);
         }
         catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Module ID and percent must be integers", e);
+            throw new IllegalArgumentException("Module index and percent must be integers", e);
         }
 
         if (moduleId < 0)
-            throw new IllegalArgumentException("Module ID cannot be negative");
-
+            throw new IllegalArgumentException("Module index cannot be negative");
         if (percent <= 0 || percent > 100)
             throw new IllegalArgumentException("Percent must be between 1 and 100");
 

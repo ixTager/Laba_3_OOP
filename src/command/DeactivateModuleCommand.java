@@ -2,19 +2,19 @@ package command;
 
 public class DeactivateModuleCommand implements Command {
     private final CommandReceiver commandReceiver;
-    private final int moduleId;
+    private final int moduleIndex;
 
-    public DeactivateModuleCommand(CommandReceiver commandReceiver, int moduleId) {
+    public DeactivateModuleCommand(CommandReceiver commandReceiver, int moduleIndex) {
         if (commandReceiver == null)
             throw new IllegalArgumentException("CommandReceiver cannot be null");
 
         this.commandReceiver = commandReceiver;
-        this.moduleId = moduleId;
+        this.moduleIndex = moduleIndex;
     }
 
     @Override
     public void execute() {
-        commandReceiver.deactivateModule(moduleId);
-        System.out.println("Деактивирован модуль с ID " + moduleId);
+        commandReceiver.deactivateModule(moduleIndex);
+        System.out.println("Деактивирован модуль с индексом " + moduleIndex);
     }
 }

@@ -9,7 +9,7 @@ public class BuildModuleCommand implements Command {
 
     public BuildModuleCommand(CommandReceiver commandReceiver, String category, String name) {
         if (commandReceiver == null)
-            throw new IllegalArgumentException("СcommandReceiver cannot be null");
+            throw new IllegalArgumentException("CommandReceiver cannot be null");
         if (category == null || category.isBlank())
             throw new IllegalArgumentException("Category cannot be blank or null");
         if (name == null || name.isBlank())

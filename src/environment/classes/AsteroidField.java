@@ -27,8 +27,8 @@ public class AsteroidField implements Environment {
             throw new IllegalArgumentException("Module cannot be null");
         if (action == null)
             throw new IllegalArgumentException("Action cannot be null");
-        if (action == EnvironmentAction.RESEARCH) return false;
 
+        if (action == EnvironmentAction.RESEARCH) return false;
         return true;
     }
 
